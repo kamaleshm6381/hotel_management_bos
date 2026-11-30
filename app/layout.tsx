@@ -1,10 +1,10 @@
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/layout/app-shell";
 import { Toaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,8 +22,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hotel Billing System",
-  description: "Local hotel billing software",
+  title: "EveryKadai - Every Shop. One Smart Platform",
+  description:
+    "EveryKadai: Every Shop. One Smart Platform. Modern retail & restaurant billing, point of sale, and inventory management.",
 };
 
 export default function RootLayout({
@@ -45,8 +46,15 @@ export default function RootLayout({
       )}
     >
       <body className="h-full">
-        <AppShell>{children}</AppShell>
-        <Toaster position="bottom-right" richColors />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <AppShell>{children}</AppShell>
+          <Toaster position="bottom-right" richColors />
+        </ThemeProvider>
       </body>
     </html>
   );

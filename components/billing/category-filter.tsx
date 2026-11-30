@@ -2,27 +2,25 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-
-const categories = [
-  "All",
-  "Breakfast",
-  "Lunch",
-  "Rice",
-  "Drinks",
-];
+import { useMenuStore } from "@/stores/menu.store";
 
 type CategoryFilterProps = {
   selectedCategory: string;
   onCategoryChange: (category: string) => void;
+  categories?: string[];
 };
 
 export function CategoryFilter({
   selectedCategory,
   onCategoryChange,
+  categories: customCategories,
 }: CategoryFilterProps) {
+  const storeCategories = useMenuStore((state) => state.categories);
+  const categoriesList = customCategories ?? ["All", ...storeCategories];
+
   return (
     <div className="flex flex-wrap gap-2">
-      {categories.map((category) => {
+      {categoriesList.map((category) => {
         const isActive = selectedCategory === category;
 
         return (
@@ -33,8 +31,8 @@ export function CategoryFilter({
             onClick={() => onCategoryChange(category)}
             className={
               isActive
-                ? "bg-[#16A34A] text-white hover:bg-[#15803D]"
-                : "border-[#DCFCE7] bg-white text-[#14532D] hover:bg-[#F0FDF4]"
+                ? "bg-[#FF7A00] text-white hover:bg-[#E66E00]"
+                : "border-[#FFEDD5] bg-white text-[#9A3412] hover:bg-[#FFF7ED]"
             }
           >
             {category}

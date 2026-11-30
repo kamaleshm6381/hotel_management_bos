@@ -49,6 +49,7 @@
 }
 
 :root {
+  --zoom-factor: 1;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -117,16 +118,186 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    background-color: #f8fafc;
+    min-height: 100%;
+    width: 100%;
   }
+  html.dark {
+    background-color: #09090b;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .dark body {
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+}
+
+/* Professional High-Contrast Theme Adapters & Fallback Overrides */
+.bg-\[\#FFF8F0\] {
+  background-color: #f8fafc;
+}
+
+.border-\[\#FFEDD5\] {
+  border-color: #e2e8f0;
+}
+
+.text-\[\#9A3412\] {
+  color: #0f172a;
+}
+
+.dark .bg-white:not(.keep-white) {
+  background-color: #18181b !important;
+}
+
+.dark .bg-\[\#FFF8F0\],
+.dark .bg-slate-50 {
+  background-color: #09090b !important;
+}
+
+.dark .border-\[\#FFEDD5\],
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-gray-100,
+.dark .border-gray-200,
+.dark .border-orange-100,
+.dark .border-orange-200 {
+  border-color: #27272a !important;
+}
+
+.dark .text-black:not(.keep-text-black),
+.dark .text-gray-900:not(.keep-text-black),
+.dark .text-slate-900:not(.keep-text-black) {
+  color: #f4f4f5 !important;
+}
+
+.dark .text-gray-800,
+.dark .text-gray-700,
+.dark .text-slate-800,
+.dark .text-slate-700 {
+  color: #e4e4e7 !important;
+}
+
+.dark .text-gray-600,
+.dark .text-gray-500,
+.dark .text-slate-600,
+.dark .text-slate-500 {
+  color: #a1a1aa !important;
+}
+
+.dark .text-orange-950 {
+  color: #fed7aa !important;
+}
+
+.dark .text-\[\#9A3412\] {
+  color: #fb923c !important;
+}
+
+.dark .bg-orange-50:not(.keep-bg),
+.dark .bg-orange-50\/60:not(.keep-bg),
+.dark .bg-orange-50\/50:not(.keep-bg),
+.dark .bg-orange-50\/40:not(.keep-bg),
+.dark .bg-gray-50,
+.dark .bg-gray-50\/50 {
+  background-color: #27272a !important;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .receipt-print,
+  .receipt-print * {
+    color: #000000 !important;
+    border-color: #000000 !important;
+    background-color: #ffffff !important;
+  }
+}
+
+/* Billing Item Motion & Arrival Effects */
+@keyframes billItemHighlight {
+  0% {
+    background-color: rgba(255, 122, 0, 0.25);
+    transform: translateX(-10px);
+  }
+  30% {
+    background-color: rgba(255, 122, 0, 0.18);
+    transform: translateX(0);
+  }
+  100% {
+    background-color: transparent;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cartBump {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.35) rotate(-6deg);
+  }
+  60% {
+    transform: scale(1.15) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes qtyPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.4);
+    color: #EA580C;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pulseGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 122, 0, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(255, 122, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 122, 0, 0);
+  }
+}
+
+.animate-bill-item-highlight {
+  animation: billItemHighlight 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-cart-bump {
+  animation: cartBump 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-qty-pop {
+  animation: qtyPop 0.4s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 0.6s ease-out forwards;
 }

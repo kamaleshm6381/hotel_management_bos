@@ -12,6 +12,8 @@ export type BillItem = {
 export type BillPaymentDetails = {
   method: BillPaymentMethod;
   cashAmount?: number;
+  cashReceived?: number;
+  changeReturned?: number;
   upiAmount?: number;
   cardAmount?: number;
   totalPaid?: number;
@@ -33,4 +35,11 @@ export type CompletedBillRecord = {
   notes?: string;
 };
 
-export type DateFilterOption = "all" | "today" | "yesterday" | "last7days" | "last30days";
+export type DateFilterOption =
+  | "all"
+  | "today"
+  | "yesterday"
+  | "last7days"
+  | "last30days"
+  | "particular"
+  | "custom";

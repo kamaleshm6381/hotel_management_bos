@@ -131,6 +131,11 @@ export const useBillingStore = create<BillingStore>((set, get) => ({
     const tax = Number(billInput.tax) || 0;
     const total = Number(billInput.total) || subtotal + tax;
 
+    // Prevent duplicate payment confirmation for the same bill
+    if (currentBills.some((b) => b.billNumber === billNumber)) {
+      return;
+    }
+
     const newRecord: CompletedBillRecord = {
       id: billNumber,
       billNumber,
@@ -149,11 +154,23 @@ export const useBillingStore = create<BillingStore>((set, get) => ({
       taxRate: billInput.taxRate || 0,
       total,
       paymentMethod: method,
-      paymentDetails: paymentDetails || {
+      paymentDetails: {
         method,
-        cashAmount: method === "cash" ? total : paymentDetails?.cashAmount || 0,
-        upiAmount: method === "upi" ? total : paymentDetails?.upiAmount || 0,
-        cardAmount: method === "card" ? total : paymentDetails?.cardAmount || 0,
+        cashAmount: paymentDetails?.cashAmount !== undefined
+          ? Number(paymentDetails.cashAmount)
+          : method === "cash" ? total : 0,
+        cashReceived: paymentDetails?.cashReceived !== undefined
+          ? Number(paymentDetails.cashReceived)
+          : method === "cash" ? total : undefined,
+        changeReturned: paymentDetails?.changeReturned !== undefined
+          ? Number(paymentDetails.changeReturned)
+          : 0,
+        upiAmount: paymentDetails?.upiAmount !== undefined
+          ? Number(paymentDetails.upiAmount)
+          : method === "upi" ? total : 0,
+        cardAmount: paymentDetails?.cardAmount !== undefined
+          ? Number(paymentDetails.cardAmount)
+          : method === "card" ? total : 0,
         totalPaid: total,
       },
       status: billInput.status || "Paid",

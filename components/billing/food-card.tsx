@@ -59,20 +59,20 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
       />
 
       {/* Menu Table */}
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-[#DCFCE7]">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-[#FFEDD5] bg-white">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-[#F0FDF4]">
-            <TableRow className="hover:bg-[#F0FDF4]">
-              <TableHead className="font-semibold text-[#14532D]">
+          <TableHeader className="sticky top-0 z-10 bg-[#FFF7ED]">
+            <TableRow className="border-b border-[#FFEDD5] hover:bg-[#FFF7ED]">
+              <TableHead className="font-semibold text-[#9A3412]">
                 Food Item
               </TableHead>
-              <TableHead className="font-semibold text-[#14532D]">
+              <TableHead className="font-semibold text-[#9A3412]">
                 Category
               </TableHead>
-              <TableHead className="text-right font-semibold text-[#14532D]">
+              <TableHead className="text-right font-semibold text-[#9A3412]">
                 Price
               </TableHead>
-              <TableHead className="text-right font-semibold text-[#14532D]">
+              <TableHead className="text-right font-semibold text-[#9A3412]">
                 Action
               </TableHead>
             </TableRow>
@@ -83,17 +83,17 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
               filteredItems.map((item) => (
                 <TableRow
                   key={item.id}
-                  className="hover:bg-[#F0FDF4]/70"
+                  className="border-b border-[#FFEDD5]/70 hover:bg-[#FFF7ED]/70"
                 >
-                  <TableCell className="font-medium text-gray-900">
+                  <TableCell className="font-bold text-black">
                     {item.name}
                   </TableCell>
 
-                  <TableCell className="text-gray-500">
+                  <TableCell className="text-gray-700 font-medium">
                     {item.category}
                   </TableCell>
 
-                  <TableCell className="text-right font-semibold text-[#15803D]">
+                  <TableCell className="text-right font-extrabold text-black">
                     ₹{item.price.toFixed(2)}
                   </TableCell>
 
@@ -102,7 +102,7 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
                       type="button"
                       size="sm"
                       onClick={() => onAddToBill(item)}
-                      className="bg-[#16A34A] text-white hover:bg-[#15803D]"
+                      className="bg-[#FF7A00] text-white hover:bg-[#E66E00]"
                     >
                       <Plus size={15} />
                       Add

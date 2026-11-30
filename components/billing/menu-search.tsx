@@ -24,7 +24,7 @@ export function MenuSearch({ value, onChange }: MenuSearchProps) {
         placeholder="Search food items..."
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 border-[#DCFCE7] bg-white pl-10 pr-10 focus-visible:border-[#16A34A] focus-visible:ring-[#16A34A]"
+        className="h-11 border-[#FFEDD5] bg-white pl-10 pr-10 focus-visible:border-[#FF7A00] focus-visible:ring-[#FF7A00]"
       />
 
       {value && (
@@ -34,7 +34,7 @@ export function MenuSearch({ value, onChange }: MenuSearchProps) {
           size="icon"
           aria-label="Clear search"
           onClick={() => onChange("")}
-          className="absolute right-1 h-8 w-8 text-gray-500 hover:text-[#14532D]"
+          className="absolute right-1 h-8 w-8 text-gray-500 hover:text-[#FF7A00]"
         >
           <X size={16} />
         </Button>

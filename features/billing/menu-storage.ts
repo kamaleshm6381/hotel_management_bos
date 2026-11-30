@@ -1,7 +1,8 @@
 import { initialMenu } from "./menu.data";
-import type { FoodItem } from "./menu.types";
+import { DEFAULT_FOOD_CATEGORIES, type FoodItem } from "./menu.types";
 
 const MENU_STORAGE_KEY = "hotel-menu-items";
+const CATEGORIES_STORAGE_KEY = "hotel-menu-categories";
 
 export function getMenuItems(): FoodItem[] {
   if (typeof window === "undefined") {
@@ -35,6 +36,43 @@ export function saveMenuItems(items: FoodItem[]): void {
   localStorage.setItem(
     MENU_STORAGE_KEY,
     JSON.stringify(items)
+  );
+}
+
+export function getMenuCategories(): string[] {
+  if (typeof window === "undefined") {
+    return [...DEFAULT_FOOD_CATEGORIES];
+  }
+
+  try {
+    const saved = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+
+    if (saved === null) {
+      return [...DEFAULT_FOOD_CATEGORIES];
+    }
+
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return [...DEFAULT_FOOD_CATEGORIES];
+    }
+
+    return parsed.filter(
+      (cat): cat is string => typeof cat === "string" && cat.trim().length > 0
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveMenuCategories(categories: string[]): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  localStorage.setItem(
+    CATEGORIES_STORAGE_KEY,
+    JSON.stringify(categories)
   );
 }
 

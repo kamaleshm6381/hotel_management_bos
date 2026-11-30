@@ -1,5 +1,5 @@
 
-export const FOOD_CATEGORIES = [
+export const DEFAULT_FOOD_CATEGORIES = [
   "Tiffin",
   "Meals",
   "Snacks",
@@ -7,7 +7,10 @@ export const FOOD_CATEGORIES = [
   "Other Items",
 ] as const;
 
-export type FoodCategory = (typeof FOOD_CATEGORIES)[number];
+export const FOOD_CATEGORIES = DEFAULT_FOOD_CATEGORIES;
+
+export type DefaultFoodCategory = (typeof DEFAULT_FOOD_CATEGORIES)[number];
+export type FoodCategory = string;
 
 export type FoodItem = {
   id: number;
@@ -16,4 +19,5 @@ export type FoodItem = {
   category: FoodCategory;
   available: boolean;
 };
+
 

@@ -17,9 +17,12 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Boxes,
+  AlertTriangle,
 } from "lucide-react";
 
 import { useBillingStore } from "@/stores/billing.store";
+import { useInventoryStore } from "@/stores/inventory.store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +34,10 @@ export function BillingOverview() {
   const billsLoaded = useBillingStore((state) => state.billsLoaded);
   const loadBills = useBillingStore((state) => state.loadBills);
 
+  const ingredients = useInventoryStore((state) => state.ingredients);
+  const inventoryLoaded = useInventoryStore((state) => state.loaded);
+  const loadInventory = useInventoryStore((state) => state.loadInventory);
+
   const [selectedBill, setSelectedBill] = useState<CompletedBillRecord | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
@@ -40,7 +47,24 @@ export function BillingOverview() {
     if (!billsLoaded) {
       loadBills();
     }
-  }, [billsLoaded, loadBills]);
+    if (!inventoryLoaded) {
+      loadInventory();
+    }
+  }, [billsLoaded, loadBills, inventoryLoaded, loadInventory]);
+
+  // Inventory summary metrics
+  const inventoryMetrics = useMemo(() => {
+    const total = ingredients.length;
+    const lowStock = ingredients.filter((i) => i.status === "Low Stock").length;
+    const outOfStock = ingredients.filter((i) => i.status === "Out of Stock").length;
+    return { total, lowStock, outOfStock };
+  }, [ingredients]);
+
+  const lowStockIngredients = useMemo(() => {
+    return ingredients
+      .filter((i) => i.status === "Low Stock" || i.status === "Out of Stock")
+      .slice(0, 5);
+  }, [ingredients]);
 
   // Today's metrics calculations
   const todayMetrics = useMemo(() => {
@@ -146,19 +170,19 @@ export function BillingOverview() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-[#14532D] p-5 text-white shadow-md">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#EA580C] p-5 text-white shadow-md">
         <div>
           <h1 className="text-xl font-bold tracking-tight md:text-2xl">
             Billing Overview
           </h1>
-          <p className="text-xs text-green-200 mt-1 flex items-center gap-1.5">
-            <Calendar size={14} className="text-green-300" />
+          <p className="text-xs text-orange-100 mt-1 flex items-center gap-1.5">
+            <Calendar size={14} className="text-orange-200" />
             Real-time daily sales, payment summaries, and recent activity
           </p>
         </div>
 
         <Link href="/">
-          <Button className="bg-[#16A34A] text-white hover:bg-[#15803D] font-semibold gap-2 shadow-sm">
+          <Button className="bg-white text-[#FF7A00] hover:bg-orange-50 font-bold gap-2 shadow-sm">
             <Plus size={18} />
             Create New Bill
           </Button>
@@ -168,17 +192,17 @@ export function BillingOverview() {
       {/* Summary Cards Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Today's Total Sales */}
-        <Card className="border-[#DCFCE7] bg-white shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-[#FFEDD5] bg-white shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Today&apos;s Total Sales
             </CardTitle>
-            <div className="rounded-lg bg-green-100 p-2 text-[#16A34A]">
+            <div className="rounded-lg bg-orange-100 p-2 text-[#FF7A00]">
               <IndianRupee size={18} />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-[#14532D]">
+            <div className="text-2xl font-extrabold text-black">
               ₹{todayMetrics.totalSalesToday.toFixed(2)}
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -188,12 +212,12 @@ export function BillingOverview() {
         </Card>
 
         {/* Paid Bills Today */}
-        <Card className="border-[#DCFCE7] bg-white shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-[#FFEDD5] bg-white shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Paid Bills Today
             </CardTitle>
-            <div className="rounded-lg bg-emerald-100 p-2 text-emerald-600">
+            <div className="rounded-lg bg-orange-100 p-2 text-[#FF7A00]">
               <ReceiptText size={18} />
             </div>
           </CardHeader>
@@ -208,7 +232,7 @@ export function BillingOverview() {
         </Card>
 
         {/* Average Bill Value */}
-        <Card className="border-[#DCFCE7] bg-white shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-[#FFEDD5] bg-white shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Average Bill Value
@@ -218,7 +242,7 @@ export function BillingOverview() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
+            <div className="text-2xl font-extrabold text-black">
               ₹{todayMetrics.avgBillValueToday.toFixed(2)}
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -228,7 +252,7 @@ export function BillingOverview() {
         </Card>
 
         {/* Cash Received Today */}
-        <Card className="border-[#DCFCE7] bg-white shadow-sm hover:shadow-md transition-shadow">
+        <Card className="border-[#FFEDD5] bg-white shadow-sm hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-gray-500">
               Cash Received Today
@@ -238,7 +262,7 @@ export function BillingOverview() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-900">
+            <div className="text-2xl font-extrabold text-black">
               ₹{todayMetrics.cashToday.toFixed(2)}
             </div>
             <p className="text-xs text-gray-500 mt-1">
@@ -249,18 +273,18 @@ export function BillingOverview() {
       </div>
 
       {/* Payment Summary Section */}
-      <Card className="border-[#DCFCE7] bg-white shadow-sm">
+      <Card className="border-[#FFEDD5] bg-white shadow-sm">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base text-[#14532D]">
+              <CardTitle className="text-base text-[#9A3412]">
                 Payment Summary (Today)
               </CardTitle>
               <p className="text-xs text-gray-500">
                 Breakdown of payment channels collected today
               </p>
             </div>
-            <span className="text-xs font-semibold text-green-700 bg-green-50 px-2.5 py-1 rounded-full border border-green-200">
+            <span className="text-xs font-bold text-black bg-gray-100 px-2.5 py-1 rounded-full border border-gray-300">
               Total: ₹{totalPaymentToday.toFixed(2)}
             </span>
           </div>
@@ -315,11 +339,133 @@ export function BillingOverview() {
         </CardContent>
       </Card>
 
-      {/* Recent Bills Table */}
-      <Card className="border-[#DCFCE7] bg-white shadow-sm">
+      {/* Inventory Summary Section */}
+      <Card className="border-[#FFEDD5] bg-white shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
-            <CardTitle className="text-base text-[#14532D]">
+            <CardTitle className="text-base text-[#9A3412] flex items-center gap-2">
+              <Boxes size={18} className="text-[#FF7A00]" />
+              Raw Material Inventory Summary
+            </CardTitle>
+            <p className="text-xs text-gray-500">
+              Kitchen ingredients overview and items requiring replenishment
+            </p>
+          </div>
+
+          <Link href="/inventory">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-[#FF7A00] text-[#FF7A00] hover:bg-orange-50 text-xs font-semibold gap-1"
+            >
+              Open Inventory
+              <ArrowRight size={14} />
+            </Button>
+          </Link>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {/* Summary Metric Counters */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div>
+                <span className="text-xs font-medium text-slate-500">Total Ingredients</span>
+                <p className="text-xl font-bold text-slate-900 mt-0.5">{inventoryMetrics.total}</p>
+              </div>
+              <div className="rounded-lg bg-orange-100 p-2 text-[#FF7A00]">
+                <Boxes size={18} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+              <div>
+                <span className="text-xs font-medium text-amber-800">Low Stock Items</span>
+                <p className="text-xl font-bold text-amber-700 mt-0.5">{inventoryMetrics.lowStock}</p>
+              </div>
+              <div className="rounded-lg bg-amber-100 p-2 text-amber-600">
+                <AlertTriangle size={18} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+              <div>
+                <span className="text-xs font-medium text-rose-800">Out of Stock Items</span>
+                <p className="text-xl font-bold text-rose-700 mt-0.5">{inventoryMetrics.outOfStock}</p>
+              </div>
+              <div className="rounded-lg bg-rose-100 p-2 text-rose-600">
+                <XCircle size={18} />
+              </div>
+            </div>
+          </div>
+
+          {/* Up to 5 low-stock ingredients with link to Inventory */}
+          <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+                Low Stock & Out of Stock Ingredients
+              </span>
+              <Link
+                href="/inventory"
+                className="text-xs text-[#FF7A00] hover:underline font-semibold flex items-center gap-1"
+              >
+                View all in Inventory
+                <ArrowRight size={12} />
+              </Link>
+            </div>
+
+            {lowStockIngredients.length > 0 ? (
+              <div className="divide-y divide-gray-200/60">
+                {lowStockIngredients.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-gray-900">{item.name}</span>
+                      <span className="text-[11px] text-gray-400">({item.category})</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-gray-600">
+                        Stock:{" "}
+                        <strong
+                          className={
+                            item.currentStock === 0 ? "text-rose-600" : "text-amber-600"
+                          }
+                        >
+                          {item.currentStock} {item.unit}
+                        </strong>{" "}
+                        <span className="text-gray-400">
+                          (Min: {item.minStockLevel} {item.unit})
+                        </span>
+                      </span>
+                      <Badge
+                        className={`text-[10px] font-medium ${
+                          item.status === "Out of Stock"
+                            ? "bg-rose-100 text-rose-800 border-rose-300"
+                            : "bg-amber-100 text-amber-800 border-amber-300"
+                        }`}
+                      >
+                        {item.status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-emerald-700">
+                <CheckCircle2 size={14} className="text-emerald-600" />
+                All raw materials are well stocked above minimum levels!
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent Bills Table */}
+      <Card className="border-[#FFEDD5] bg-white shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <div>
+            <CardTitle className="text-base text-[#9A3412]">
               Recent Bills
             </CardTitle>
             <p className="text-xs text-gray-500">
@@ -328,7 +474,7 @@ export function BillingOverview() {
           </div>
 
           <Link href="/history">
-            <Button variant="outline" size="sm" className="border-green-600 text-green-700 hover:bg-green-50 text-xs font-semibold gap-1">
+            <Button variant="outline" size="sm" className="border-[#FF7A00] text-[#FF7A00] hover:bg-orange-50 text-xs font-semibold gap-1">
               View All
               <ArrowRight size={14} />
             </Button>
@@ -354,7 +500,7 @@ export function BillingOverview() {
                   recentBills.map((bill) => {
                     const totalQty = bill.items.reduce((sum, item) => sum + item.quantity, 0);
                     return (
-                      <tr key={bill.billNumber} className="hover:bg-green-50/40 transition-colors">
+                      <tr key={bill.billNumber} className="hover:bg-orange-50/40 transition-colors">
                         <td className="py-3 px-4 font-bold text-gray-900">
                           {bill.billNumber}
                         </td>
@@ -372,7 +518,7 @@ export function BillingOverview() {
                         <td className="py-3 px-4">
                           {getStatusBadge(bill.status)}
                         </td>
-                        <td className="py-3 px-4 text-right font-bold text-[#15803D]">
+                        <td className="py-3 px-4 text-right font-extrabold text-black">
                           ₹{bill.total.toFixed(2)}
                         </td>
                         <td className="py-3 px-4 text-center">
@@ -381,7 +527,7 @@ export function BillingOverview() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleViewBill(bill)}
-                            className="size-8 text-green-700 hover:bg-green-100 hover:text-green-800"
+                            className="size-8 text-[#FF7A00] hover:bg-orange-100 hover:text-[#E66E00]"
                             title="View bill details"
                           >
                             <Eye size={15} />
