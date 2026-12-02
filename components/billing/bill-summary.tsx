@@ -5,38 +5,37 @@ type BillSummaryProps = {
   taxRate?: number;
 };
 
-export function BillSummary({
-  subtotal,
-  taxRate = 0,
-}: BillSummaryProps) {
+export function BillSummary({ subtotal, taxRate = 0 }: BillSummaryProps) {
   const taxAmount = (subtotal * taxRate) / 100;
   const total = subtotal + taxAmount;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium text-slate-600 dark:text-zinc-400">Subtotal</span>
-        <span className="font-bold text-slate-900 dark:text-white">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between text-xs sm:text-sm">
+        <span className="font-medium text-slate-500 dark:text-slate-400">
+          Subtotal
+        </span>
+        <span className="font-semibold text-slate-900 dark:text-white financial-value">
           ₹{subtotal.toFixed(2)}
         </span>
       </div>
 
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium text-slate-600 dark:text-zinc-400">
+      <div className="flex items-center justify-between text-xs sm:text-sm">
+        <span className="font-medium text-slate-500 dark:text-slate-400">
           Tax ({taxRate}%)
         </span>
-        <span className="font-bold text-slate-900 dark:text-white">
+        <span className="font-semibold text-slate-900 dark:text-white financial-value">
           ₹{taxAmount.toFixed(2)}
         </span>
       </div>
 
-      <Separator className="bg-slate-200 dark:bg-zinc-800" />
+      <Separator className="bg-slate-200 dark:bg-[#343A40]" />
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-base font-bold text-slate-900 dark:text-white">
-          Total Amount
+      <div className="flex items-center justify-between gap-3 pt-0.5">
+        <span className="text-sm font-bold uppercase tracking-wide text-slate-800 dark:text-slate-100">
+          Grand Total
         </span>
-        <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
+        <span className="text-2xl font-extrabold text-[#991B1B] dark:text-red-400 financial-value">
           ₹{total.toFixed(2)}
         </span>
       </div>

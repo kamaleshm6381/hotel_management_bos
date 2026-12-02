@@ -2,22 +2,47 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { User, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { useForm, type FieldErrors } from "react-hook-form";
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LogIn,
+  User,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { BRAND_LOGO_SRC } from "@/components/brand/everykadai-logo";
 import { useAuthStore } from "@/stores/auth.store";
 import { zodResolver } from "@/lib/zod-resolver";
-import { loginSchema, type LoginFormData } from "@/lib/validations/auth.schema";
+import {
+  loginSchema,
+  type LoginFormData,
+} from "@/lib/validations/auth.schema";
+import { cn } from "@/lib/utils";
+
+const IS_DEV_ENV = process.env.NODE_ENV !== "production";
+
+const getFieldClassName = (hasError: boolean, rightPaddingClass: string) =>
+  cn(
+    "h-12 rounded-lg border-[#E2DFD9] bg-white pl-10 text-sm font-medium text-[#1C2024] placeholder:text-slate-400 shadow-none transition-[color,border-color,box-shadow] duration-150 hover:border-[#CFCAC2] focus:border-[#A11D20] focus:ring-2 focus:ring-[#A11D20]/15 focus-visible:border-[#A11D20] focus-visible:ring-2 focus-visible:ring-[#A11D20]/15 motion-reduce:transition-none dark:border-[#30363E] dark:bg-[#141619] dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-[#404854] dark:focus:border-[#EF4444] dark:focus:ring-[#EF4444]/20 dark:focus-visible:border-[#EF4444] dark:focus-visible:ring-[#EF4444]/20",
+    rightPaddingClass,
+    hasError &&
+      "border-red-500 focus:border-red-500 focus:ring-red-500/20 focus-visible:border-red-500 focus-visible:ring-red-500/20 dark:border-red-500/80"
+  );
 
 export function LoginView() {
   const router = useRouter();
   const { loaded, loadUser, login } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [pendingLogin, setPendingLogin] = useState<LoginFormData | null>(null);
+  const [authError, setAuthError] = useState("");
+  const isLoading = pendingLogin !== null;
 
   const {
     register,
@@ -39,201 +64,350 @@ export function LoginView() {
     }
   }, [loaded, loadUser]);
 
-  const onFormSubmit = (data: LoginFormData) => {
-    setIsLoading(true);
+  useEffect(() => {
+    if (!pendingLogin) return;
 
-    setTimeout(() => {
-      const result = login(data.username, data.password);
-      setIsLoading(false);
+    const timer = setTimeout(() => {
+      const result = login(pendingLogin.username, pendingLogin.password);
+      setPendingLogin(null);
 
       if (result.success) {
         toast.success(result.message);
         router.push("/");
       } else {
+        setAuthError(result.message);
         toast.error(result.message);
       }
     }, 350);
+
+    return () => clearTimeout(timer);
+  }, [pendingLogin, login, router]);
+
+  const onFormSubmit = (data: LoginFormData) => {
+    if (isLoading) return;
+    setAuthError("");
+    setPendingLogin(data);
   };
 
-  const onInvalid = (formErrors: any) => {
-    const firstKey = Object.keys(formErrors)[0];
-    const message = formErrors[firstKey]?.message || "Please enter username and password.";
+  const onInvalid = (formErrors: FieldErrors<LoginFormData>) => {
+    const firstKey = Object.keys(formErrors)[0] as keyof LoginFormData;
+    const message =
+      formErrors[firstKey]?.message || "Please enter username and password.";
+    setAuthError(message);
     toast.error(message);
   };
 
+  const handleContactAdmin = () => {
+    if (IS_DEV_ENV) {
+      toast.info("Contact Admin", {
+        description:
+          "For local development testing, use the demo credentials noted below the Sign In button.",
+      });
+    } else {
+      toast.info("Contact Admin", {
+        description:
+          "Please contact your restaurant administrator or counter manager for access assistance.",
+      });
+    }
+  };
+
   return (
-    <div className="relative flex min-h-[100dvh] w-full items-center justify-center bg-white dark:bg-zinc-950 p-4 py-8 sm:p-6 transition-colors duration-200">
-      {/* Top Right Theme Selector */}
-      <div className="absolute right-4 top-4 z-10">
-        <ThemeToggle />
-      </div>
+    <div className="flex min-h-dvh w-full flex-col bg-[#F8F6F2] text-[#1C2024] md:flex-row dark:bg-[#141619] dark:text-slate-100">
+      {/* Mobile Compact Restaurant Banner (< md) */}
+      <div className="relative flex min-h-[120px] w-full shrink-0 flex-col justify-between gap-4 overflow-hidden bg-[#1C2024] px-4 py-4 sm:min-h-[136px] sm:px-6 md:hidden">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-[55%_center] bg-no-repeat"
+          style={{ backgroundImage: "url('/images/Bg.webp')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#1C2024]/85 via-[#1C2024]/30 to-[#1C2024]/30"
+        />
 
-      <div className="w-full max-w-[420px] my-auto">
-        {/* Centered Login Card */}
-        <div className="w-full rounded-2xl border border-orange-100/80 bg-white p-7 shadow-[0_16px_36px_-10px_rgba(255,122,0,0.14),0_8px_20px_-6px_rgba(230,0,76,0.08)] transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-orange-200 hover:shadow-[0_26px_52px_-12px_rgba(255,122,0,0.22),0_14px_26px_-8px_rgba(230,0,76,0.14)] sm:p-9 animate-in fade-in slide-in-from-bottom-3 duration-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
-          {/* Header & Logo */}
-          <div className="text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center transition-transform duration-300 hover:scale-105">
-              <img
-                src="/images/WhatsApp%20Image%202026-10-28%20at%202.21.10%20PM.jpeg"
-                alt="EveryKadai Brand Logo"
-                className="h-full w-full object-contain"
-              />
-            </div>
-
-            <h1 className="mt-3 text-xl font-bold tracking-tight text-gray-900 sm:text-2xl dark:text-white">
-              Welcome Back
-            </h1>
-
-            <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
-              Sign in to your{" "}
-              <span className="font-black text-[#0B1B3D] dark:text-white">EVERY</span>
-              <span className="font-black text-[#E6004C]">KADAI</span> account
-            </p>
-
-            <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-zinc-500">
-              Every Shop. One Smart Platform.
-            </p>
-          </div>
-
-          {/* Login Form with Zod Validation */}
-          <form onSubmit={handleSubmit(onFormSubmit, onInvalid)} className="mt-6 space-y-4" noValidate>
-            {/* Username or Mobile Input */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-username"
-                className="text-xs font-semibold text-gray-700 dark:text-zinc-300 flex items-center gap-1"
-              >
-                <span>Username or Mobile</span>
-                <span className="text-red-500 font-bold">*</span>
-              </label>
-              <div className="relative">
-                <User
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500"
-                />
-                <Input
-                  id="login-username"
-                  type="text"
-                  autoFocus
-                  autoComplete="username"
-                  placeholder="admin"
-                  {...register("username")}
-                  className={`h-10 rounded-lg bg-white pl-9 text-xs font-medium dark:bg-zinc-800 dark:text-zinc-100 ${
-                    errors.username
-                      ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500 dark:border-red-500"
-                      : "border-gray-200 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00] dark:border-zinc-700"
-                  }`}
-                />
-              </div>
-              {errors.username && (
-                <p className="flex items-center gap-1 text-[11px] font-medium text-red-600 dark:text-rose-400 animate-in fade-in-50">
-                  <AlertCircle size={12} className="shrink-0" />
-                  {errors.username.message}
-                </p>
-              )}
-            </div>
-
-            {/* Password Input */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-password"
-                className="text-xs font-semibold text-gray-700 dark:text-zinc-300 flex items-center gap-1"
-              >
-                <span>Password</span>
-                <span className="text-red-500 font-bold">*</span>
-              </label>
-              <div className="relative">
-                <Lock
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500"
-                />
-                <Input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  {...register("password")}
-                  className={`h-10 rounded-lg bg-white pl-9 pr-9 text-xs font-medium dark:bg-zinc-800 dark:text-zinc-100 ${
-                    errors.password
-                      ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500 dark:border-red-500"
-                      : "border-gray-200 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00] dark:border-zinc-700"
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-700 focus:outline-none dark:text-zinc-400 dark:hover:text-white"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="flex items-center gap-1 text-[11px] font-medium text-red-600 dark:text-rose-400 animate-in fade-in-50">
-                  <AlertCircle size={12} className="shrink-0" />
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
-
-            {/* Remember me & Contact Admin Row */}
-            <div className="flex items-center justify-between text-xs pt-0.5">
-              <label className="flex items-center gap-1.5 cursor-pointer text-gray-600 select-none dark:text-zinc-400">
-                <input
-                  type="checkbox"
-                  {...register("rememberMe")}
-                  className="size-3.5 rounded border-gray-300 text-[#FF7A00] focus:ring-[#FF7A00]"
-                />
-                <span>Remember me</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() =>
-                  toast.info("Contact Admin", {
-                    description: "Default demo credentials are admin / demo123",
-                  })
-                }
-                className="font-medium text-[#FF7A00] hover:text-[#E66E00] hover:underline"
-              >
-                Contact Admin
-              </button>
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-2">
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className="h-10 w-full rounded-lg bg-gradient-to-r from-[#FF7A00] to-[#EA580C] hover:from-[#E66E00] hover:to-[#D44D06] text-sm font-bold text-white shadow-md shadow-orange-500/20 transition-all active:scale-[0.99] disabled:opacity-70"
-              >
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Signing in...
-                  </span>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </div>
-          </form>
-
-          {/* Demo Credentials helper */}
-          <p className="mt-4 text-center text-xs text-gray-400 dark:text-zinc-500">
-            Demo Credentials: <span className="font-semibold text-gray-600 dark:text-zinc-300">admin</span> / <span className="font-semibold text-gray-600 dark:text-zinc-300">demo123</span>
-          </p>
+        <div className="relative z-10 flex justify-end">
+          <ThemeToggle className="border-[#E6E3DD]/40 bg-white/95 shadow-xs dark:border-white/15 dark:bg-[#1C2024]/95" />
         </div>
 
-        {/* Footer reference */}
-        <p className="mt-6 text-center text-xs text-gray-500 dark:text-zinc-400">
+        <div className="relative z-10 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/20 bg-white keep-white p-1 shadow-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={BRAND_LOGO_SRC}
+              alt="EveryKadai Logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1 text-sm font-extrabold tracking-tight leading-none">
+              <span className="text-white">EVERY</span>
+              <span className="text-[#F87171]">KADAI</span>
+            </div>
+            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-200">
+              Restaurant Billing &amp; POS
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Left Restaurant Visual Panel (Tablet & Desktop) */}
+      <aside
+        aria-label="EveryKadai Restaurant Workspace"
+        className="animate-panel-enter relative hidden shrink-0 flex-col justify-between overflow-hidden bg-[#1C2024] md:flex md:w-[44%] lg:w-[45%] xl:w-[46%]"
+      >
+        {/* Full-Height Restaurant Photography */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-[55%_center] bg-no-repeat"
+          style={{ backgroundImage: "url('/images/Bg.webp')" }}
+        />
+
+        {/* Subtle Bottom Gradient Only Where Editorial Copy Appears */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#1C2024]/85 via-[#1C2024]/42 to-transparent"
+        />
+
+        {/* Top-Left Brand Mark */}
+        <div className="relative z-10 flex items-center gap-3 px-7 pt-7 lg:px-10 lg:pt-9">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white keep-white p-1.5 shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={BRAND_LOGO_SRC}
+              alt="EveryKadai Logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="flex items-center gap-1 text-[17px] font-extrabold tracking-tight leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+            <span className="text-white">EVERY</span>
+            <span className="text-[#F87171]">KADAI</span>
+          </div>
+        </div>
+
+        {/* Bottom-Left Compact Platform Message */}
+        <div className="relative z-10 max-w-md px-7 pb-7 lg:px-10 lg:pb-9">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FCA5A5]">
+            RESTAURANT BILLING &amp; POS
+          </p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-white leading-[1.22] lg:text-[27px]">
+            Every Shop. One Smart Platform.
+          </h2>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-slate-200/95">
+            Manage billing, menu items, payments, and daily restaurant operations
+            from one workspace.
+          </p>
+        </div>
+      </aside>
+
+      {/* Right Login Workspace */}
+      <main className="flex min-w-0 flex-1 flex-col justify-between bg-[#F8F6F2] px-4 py-5 transition-colors duration-200 motion-reduce:transition-none sm:px-8 sm:py-6 lg:px-10 dark:bg-[#141619]">
+        {/* Top-Right Compact Theme Controls (Desktop & Tablet) */}
+        <div className="hidden items-center justify-end md:flex">
+          <ThemeToggle className="border-[#E6E3DD] bg-white shadow-2xs dark:border-[#2C323B] dark:bg-[#1C2024]" />
+        </div>
+
+        {/* Centered Login Container (380px-420px target width) */}
+        <div className="animate-dashboard-enter mx-auto my-auto w-full max-w-[404px] py-3 sm:py-4">
+          <div className="rounded-xl border border-[#E6E3DD] bg-white p-6 shadow-[0_8px_24px_-6px_rgba(28,32,36,0.07),0_2px_6px_-2px_rgba(28,32,36,0.04)] transition-colors duration-200 motion-reduce:transition-none sm:p-7 dark:border-[#2B3038] dark:bg-[#1C2024] dark:shadow-[0_16px_36px_-12px_rgba(0,0,0,0.45)]">
+            {/* Form Heading */}
+            <div className="space-y-1">
+              <h1 className="text-[22px] font-bold tracking-tight text-[#1C2024] sm:text-2xl dark:text-white">
+                Welcome Back
+              </h1>
+              <p className="text-[13.5px] text-[#68717D] dark:text-slate-400">
+                Sign in to your restaurant workspace
+              </p>
+            </div>
+
+            {/* Validation / Authentication Alert */}
+            {authError && (
+              <div
+                role="alert"
+                aria-live="polite"
+                className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-300"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSubmit(onFormSubmit, onInvalid)}
+              className="mt-6 space-y-4"
+              noValidate
+            >
+              {/* Username or Mobile */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-username"
+                  className="flex items-center gap-1 text-xs font-semibold text-[#1C2024] dark:text-slate-200"
+                >
+                  <span>Username or Mobile</span>
+                  <span className="font-bold text-[#A11D20] dark:text-red-400">
+                    *
+                  </span>
+                </label>
+
+                <div className="group relative">
+                  <User
+                    size={16}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#A11D20] motion-reduce:transition-none dark:text-slate-500 dark:group-focus-within:text-red-400"
+                  />
+                  <Input
+                    id="login-username"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="Enter username or mobile"
+                    aria-invalid={errors.username ? true : undefined}
+                    aria-describedby={
+                      errors.username ? "login-username-error" : undefined
+                    }
+                    {...register("username")}
+                    className={getFieldClassName(
+                      Boolean(errors.username),
+                      "pr-4"
+                    )}
+                  />
+                </div>
+
+                {errors.username && (
+                  <p
+                    id="login-username-error"
+                    className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                  >
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{errors.username.message}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Password */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-password"
+                  className="flex items-center gap-1 text-xs font-semibold text-[#1C2024] dark:text-slate-200"
+                >
+                  <span>Password</span>
+                  <span className="font-bold text-[#A11D20] dark:text-red-400">
+                    *
+                  </span>
+                </label>
+
+                <div className="group relative">
+                  <Lock
+                    size={16}
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#A11D20] motion-reduce:transition-none dark:text-slate-500 dark:group-focus-within:text-red-400"
+                  />
+                  <Input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    aria-invalid={errors.password ? true : undefined}
+                    aria-describedby={
+                      errors.password ? "login-password-error" : undefined
+                    }
+                    {...register("password")}
+                    className={getFieldClassName(
+                      Boolean(errors.password),
+                      "pr-12"
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    aria-pressed={showPassword}
+                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors duration-150 hover:bg-[#F8F6F2] hover:text-[#1C2024] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] motion-reduce:transition-none dark:text-slate-400 dark:hover:bg-[#252A30] dark:hover:text-white"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+
+                {errors.password && (
+                  <p
+                    id="login-password-error"
+                    className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400"
+                  >
+                    <AlertCircle size={12} className="shrink-0" />
+                    <span>{errors.password.message}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Remember Me & Contact Admin */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+                <label
+                  htmlFor="login-remember-me"
+                  className="inline-flex cursor-pointer items-center gap-2 select-none text-[#68717D] dark:text-slate-300"
+                >
+                  <input
+                    id="login-remember-me"
+                    type="checkbox"
+                    {...register("rememberMe")}
+                    className="size-4 cursor-pointer rounded border-[#CFCAC2] accent-[#A11D20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1 dark:border-slate-600 dark:bg-[#141619] dark:focus-visible:ring-offset-[#1C2024]"
+                  />
+                  <span className="font-medium">Remember me</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleContactAdmin}
+                  className="cursor-pointer rounded-xs font-semibold text-[#A11D20] transition-colors duration-150 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] motion-reduce:transition-none dark:text-red-400"
+                >
+                  Contact Admin
+                </button>
+              </div>
+
+              {/* Primary Sign In Action */}
+              <div className="pt-1.5">
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="h-12 w-full gap-2 rounded-lg bg-[#A11D20] text-sm font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-[#821518] active:bg-[#701114] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[#B91C1C] dark:hover:bg-[#DC2626] dark:active:bg-[#991B1B] dark:focus-visible:ring-offset-[#1C2024]"
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2
+                        size={16}
+                        className="animate-spin motion-reduce:animate-none"
+                      />
+                      <span>Signing in...</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogIn size={16} />
+                      <span>Sign In</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+
+            {/* Discreet Development-Only Credentials Row */}
+            {IS_DEV_ENV && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECE9E3] pt-3.5 text-xs text-[#68717D] dark:border-[#2A3038] dark:text-slate-400">
+                <span>Demo login (dev only)</span>
+                <span className="financial-value font-medium text-[#1C2024] dark:text-slate-200">
+                  admin{" "}
+                  <span className="text-[#68717D] dark:text-slate-500">/</span>{" "}
+                  demo123
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer Attribution */}
+        <footer className="pt-3 text-center text-xs text-[#68717D] dark:text-slate-400">
           Developed by{" "}
-          <span className="font-semibold text-[#FF7A00]">
+          <span className="font-semibold text-[#A11D20] dark:text-red-400">
             Code Blaza Technology
           </span>
-        </p>
-      </div>
+        </footer>
+      </main>
     </div>
   );
 }

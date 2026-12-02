@@ -3,6 +3,7 @@ export const DEFAULT_FOOD_CATEGORIES = [
   "Tiffin",
   "Meals",
   "Snacks",
+  "Chinese / Fast Food",
   "Beverages",
   "Other Items",
 ] as const;
@@ -18,6 +19,7 @@ export type FoodItem = {
   price: number;
   category: FoodCategory;
   available: boolean;
+  imageUrl?: string;
 };
 
 

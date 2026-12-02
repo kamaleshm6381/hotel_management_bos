@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Laptop, Check, Palette } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+const emptySubscribe = () => () => {};
+
 export function ThemeSettingsCard() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   if (!mounted) {
     return null;
@@ -33,43 +35,47 @@ export function ThemeSettingsCard() {
     {
       id: "light",
       name: "Light Mode",
-      desc: "Clean bright interface with warm accents for daytime usage.",
+      desc: "Crisp white cards and neutral slate surfaces for bright counter lighting.",
       icon: Sun,
-      previewBg: "bg-white border-gray-200 text-gray-900",
-      accent: "text-amber-500",
+      previewBg: "bg-white border-slate-200 text-amber-500",
     },
     {
       id: "dark",
       name: "Dark Mode",
-      desc: "Deep dark interface for reduced eye strain and night counters.",
+      desc: "Deep slate workspace to reduce glare and eye fatigue during evening shifts.",
       icon: Moon,
-      previewBg: "bg-zinc-900 border-zinc-700 text-white",
-      accent: "text-indigo-400",
+      previewBg: "bg-[#141619] border-[#343A40] text-indigo-400",
     },
     {
       id: "system",
       name: "System Default",
-      desc: "Automatically adapts to your computer or tablet system appearance.",
+      desc: "Automatically follows your operating system appearance preference.",
       icon: Laptop,
-      previewBg: "bg-gradient-to-r from-white to-zinc-900 border-gray-300 text-gray-800 dark:text-white",
-      accent: "text-emerald-500",
+      previewBg:
+        "bg-gradient-to-r from-white to-[#1E2226] border-slate-300 text-emerald-600 dark:border-[#343A40]",
     },
   ] as const;
 
   return (
-    <Card className="border-[#FFEDD5] bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <CardHeader>
-        <CardTitle className="text-base font-bold text-black flex items-center gap-2 dark:text-white">
-          <Palette size={18} className="text-[#FF7A00]" />
-          Theme & Visual Appearance
-        </CardTitle>
-        <p className="text-xs text-gray-500 dark:text-zinc-400">
-          Customize the interface theme to Light, Dark, or System mode to suit your counter lighting.
-        </p>
+    <Card className="stat-card-erp gap-0 overflow-hidden py-0">
+      <CardHeader className="border-b border-slate-200/80 px-5 py-4 dark:border-[#343A40]">
+        <div className="flex items-start gap-2.5">
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200/80 bg-red-50 text-[#A11D20] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+            <Palette size={17} />
+          </div>
+          <div className="min-w-0">
+            <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+              Theme &amp; Visual Appearance
+            </CardTitle>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Choose Light, Dark, or System appearance to match your restaurant counter lighting.
+            </p>
+          </div>
+        </div>
       </CardHeader>
 
-      <CardContent>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <CardContent className="p-5">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           {options.map((opt) => {
             const Icon = opt.icon;
             const isSelected = theme === opt.id;
@@ -78,36 +84,37 @@ export function ThemeSettingsCard() {
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => handleSelect(opt.id)}
                 className={cn(
-                  "relative flex flex-col items-start rounded-xl border p-4 text-left transition-all",
+                  "relative flex h-full cursor-pointer flex-col items-start rounded-xl border p-4 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1 motion-reduce:transition-none",
                   isSelected
-                    ? "border-[#FF7A00] bg-orange-50/50 shadow-sm ring-2 ring-[#FF7A00]/20 dark:border-[#FF7A00] dark:bg-orange-950/20"
-                    : "border-gray-200 bg-white hover:border-orange-300 hover:bg-orange-50/30 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+                    ? "border-[#A11D20] bg-red-50/45 shadow-xs ring-2 ring-[#A11D20]/15 dark:border-red-500 dark:bg-red-950/25 dark:ring-red-500/20"
+                    : "border-slate-200 bg-white hover:border-red-200 hover:bg-slate-50/80 dark:border-[#343A40] dark:bg-[#1E2226] dark:hover:border-slate-600 dark:hover:bg-[#252A30]"
                 )}
               >
                 <div className="flex w-full items-center justify-between">
                   <div
                     className={cn(
-                      "flex size-9 items-center justify-center rounded-lg border",
+                      "flex size-9 items-center justify-center rounded-lg border shadow-2xs",
                       opt.previewBg
                     )}
                   >
-                    <Icon size={18} className={opt.accent} />
+                    <Icon size={18} />
                   </div>
 
                   {isSelected && (
-                    <span className="flex size-5 items-center justify-center rounded-full bg-[#FF7A00] text-white">
+                    <span className="flex size-5 items-center justify-center rounded-full bg-[#A11D20] text-white dark:bg-[#B91C1C]">
                       <Check size={12} strokeWidth={3} />
                     </span>
                   )}
                 </div>
 
                 <div className="mt-3">
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
                     {opt.name}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400 leading-relaxed">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     {opt.desc}
                   </p>
                 </div>
@@ -119,4 +126,3 @@ export function ThemeSettingsCard() {
     </Card>
   );
 }
-

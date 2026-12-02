@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Coins,
   AlertCircle,
-  CheckCircle2,
-  Wallet,
-  Smartphone,
-  Layers,
-  HandCoins,
-  ArrowRight,
   ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Coins,
+  HandCoins,
+  Layers,
+  Smartphone,
+  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { checkoutPaymentSchema } from "@/lib/validations/checkout.schema";
+import { cn } from "@/lib/utils";
 
 export type PaymentMethod = "cash" | "upi" | "card" | "split";
 
@@ -46,78 +47,90 @@ type CheckoutDialogProps = {
   onConfirmPayment: (payment: PaymentDetails) => void;
 };
 
+function formatCurrencyLabel(amount: number): string {
+  return Number.isInteger(amount) ? amount.toFixed(0) : amount.toFixed(2);
+}
+
 export function CheckoutDialog({
   open,
   onOpenChange,
   total,
   onConfirmPayment,
 }: CheckoutDialogProps) {
-  // Step 1: "input" (cashier enters payment), Step 2: "confirm" (verification screen)
   const [step, setStep] = useState<"input" | "confirm">("input");
   const [paymentMode, setPaymentMode] = useState<PaymentMethod>("cash");
   const [cashAmountInput, setCashAmountInput] = useState("");
   const [upiAmountInput, setUpiAmountInput] = useState("");
   const [validationError, setValidationError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const cashInputRef = useRef<HTMLInputElement>(null);
+  const splitCashInputRef = useRef<HTMLInputElement>(null);
+  const submittedRef = useRef(false);
 
-  // Preserve positive total
-  const totalBill = useMemo(() => Math.max(0, Math.round(total * 100) / 100), [total]);
+  const totalBill = useMemo(
+    () => Math.max(0, Math.round(total * 100) / 100),
+    [total]
+  );
 
-  // Reset payment state whenever the dialog opens
   useEffect(() => {
     if (open) {
-      setStep("input");
-      setPaymentMode("cash");
-      setCashAmountInput("");
-      setUpiAmountInput("");
-      setValidationError("");
-      setIsSubmitting(false);
+      submittedRef.current = false;
+      queueMicrotask(() => {
+        setStep("input");
+        setPaymentMode("cash");
+        setCashAmountInput("");
+        setUpiAmountInput("");
+        setValidationError("");
+        setIsSubmitting(false);
+      });
 
-      // Auto-focus cash input
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         cashInputRef.current?.focus();
       }, 100);
+      return () => clearTimeout(timer);
     }
   }, [open]);
 
-  // Numeric parsing
   const cashReceived = Math.max(0, Number(cashAmountInput) || 0);
   const upiAmount = Math.max(0, Number(upiAmountInput) || 0);
 
-  // Cash Calculations
-  const changeDue = Math.max(0, Math.round((cashReceived - totalBill) * 100) / 100);
-  const cashRemaining = Math.max(0, Math.round((totalBill - cashReceived) * 100) / 100);
-  const isCashExact = cashReceived > 0 && Math.abs(cashReceived - totalBill) < 0.001;
+  const changeDue = Math.max(
+    0,
+    Math.round((cashReceived - totalBill) * 100) / 100
+  );
+  const cashRemaining = Math.max(
+    0,
+    Math.round((totalBill - cashReceived) * 100) / 100
+  );
+  const isCashExact =
+    cashReceived > 0 && Math.abs(cashReceived - totalBill) < 0.001;
   const hasCashChange = cashReceived > totalBill;
   const isCashUnderpaid = cashReceived > 0 && cashReceived < totalBill;
   const isCashEmpty = cashAmountInput.trim() === "" || cashReceived <= 0;
 
-  // Split Calculations
-  const splitTotalPaid = cashReceived + upiAmount;
-  const splitRemaining = Math.max(0, Math.round((totalBill - splitTotalPaid) * 100) / 100);
-  const splitChangeDue = Math.max(0, Math.round((splitTotalPaid - totalBill) * 100) / 100);
+  const splitTotalPaid = Math.round((cashReceived + upiAmount) * 100) / 100;
+  const splitRemaining = Math.max(
+    0,
+    Math.round((totalBill - splitTotalPaid) * 100) / 100
+  );
+  const splitChangeDue = Math.max(
+    0,
+    Math.round((splitTotalPaid - totalBill) * 100) / 100
+  );
 
-  // Validation rules
-  const isValidPayment = useMemo(() => {
-    if (totalBill <= 0 || isSubmitting) return false;
-
+  const isPaymentValid = useMemo(() => {
+    if (totalBill <= 0) return true;
+    if (paymentMode === "upi") return true;
     if (paymentMode === "cash") {
-      return cashReceived >= totalBill;
+      return cashReceived > 0 && cashRemaining === 0;
     }
-
-    if (paymentMode === "upi") {
-      return true;
-    }
-
     if (paymentMode === "split") {
-      return splitTotalPaid >= totalBill && upiAmount > 0;
+      return cashReceived > 0 && upiAmount > 0 && splitRemaining === 0;
     }
-
     return false;
-  }, [totalBill, isSubmitting, paymentMode, cashReceived, splitTotalPaid, upiAmount]);
+  }, [paymentMode, totalBill, cashReceived, cashRemaining, upiAmount, splitRemaining]);
 
-  // Quick cash tender options (Exact, nearest round notes)
   const quickTenderOptions = useMemo(() => {
     if (totalBill <= 0) return [];
 
@@ -137,7 +150,9 @@ export function CheckoutDialog({
     const next500 = Math.ceil(totalBill / 500) * 500;
     if (next500 > totalBill) options.add(next500);
 
-    return Array.from(options).sort((a, b) => a - b).slice(0, 4);
+    return Array.from(options)
+      .sort((a, b) => a - b)
+      .slice(0, 4);
   }, [totalBill]);
 
   const handleModeChange = (mode: PaymentMethod) => {
@@ -146,6 +161,12 @@ export function CheckoutDialog({
     setUpiAmountInput("");
     setValidationError("");
     setStep("input");
+
+    if (mode === "cash") {
+      setTimeout(() => cashInputRef.current?.focus(), 60);
+    } else if (mode === "split") {
+      setTimeout(() => splitCashInputRef.current?.focus(), 60);
+    }
   };
 
   const handleCashChange = (value: string) => {
@@ -156,6 +177,8 @@ export function CheckoutDialog({
       const entered = Number(value) || 0;
       if (entered > 0 && entered < totalBill) {
         setUpiAmountInput((totalBill - entered).toFixed(2));
+      } else if (value.trim() === "") {
+        setUpiAmountInput("");
       }
     }
   };
@@ -168,13 +191,14 @@ export function CheckoutDialog({
       const entered = Number(value) || 0;
       if (entered > 0 && entered < totalBill) {
         setCashAmountInput((totalBill - entered).toFixed(2));
+      } else if (value.trim() === "") {
+        setCashAmountInput("");
       }
     }
   };
 
-  // Move to in-dialog confirmation step with Zod schema validation
   const handleProceedToConfirmation = () => {
-    if (isSubmitting) return;
+    if (isSubmitting || submittedRef.current) return;
 
     const validation = checkoutPaymentSchema.safeParse({
       method: paymentMode,
@@ -184,7 +208,8 @@ export function CheckoutDialog({
     });
 
     if (!validation.success) {
-      const msg = validation.error.issues[0]?.message || "Invalid payment details.";
+      const msg =
+        validation.error.issues[0]?.message || "Invalid payment details.";
       setValidationError(msg);
       toast.error(msg);
       return;
@@ -194,9 +219,10 @@ export function CheckoutDialog({
     setStep("confirm");
   };
 
-  // Step 2: Final Payment Execution
   const executeFinalPayment = () => {
-    if (isSubmitting) return;
+    if (isSubmitting || submittedRef.current || !isPaymentValid) return;
+
+    submittedRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -206,7 +232,7 @@ export function CheckoutDialog({
         paymentDetails = {
           method: "cash",
           cashAmount: totalBill,
-          cashReceived: cashReceived,
+          cashReceived,
           changeReturned: changeDue,
           upiAmount: 0,
           totalPaid: totalBill,
@@ -219,73 +245,99 @@ export function CheckoutDialog({
           totalPaid: totalBill,
         };
       } else {
-        // Split mode
         paymentDetails = {
           method: "split",
-          cashAmount: Math.min(cashReceived, totalBill - upiAmount),
-          cashReceived: cashReceived,
+          cashAmount: Math.max(0, Math.min(cashReceived, totalBill - upiAmount)),
+          cashReceived,
           changeReturned: splitChangeDue,
-          upiAmount: upiAmount,
+          upiAmount,
           totalPaid: totalBill,
         };
       }
 
-      // 1. Notify parent with payment details
       onConfirmPayment(paymentDetails);
 
-      // 2. Feedback toast
       if (paymentMode === "cash" && changeDue > 0) {
         toast.success(
-          `Payment received! Return ₹${changeDue.toFixed(2)} change to customer.`,
+          `Payment received! Return ₹${changeDue.toFixed(
+            2
+          )} change to customer.`,
           { duration: 5000 }
         );
       } else {
-        toast.success(`Payment of ₹${totalBill.toFixed(2)} completed successfully!`);
+        toast.success(
+          `Payment of ₹${totalBill.toFixed(2)} completed successfully!`
+        );
       }
 
-      // 3. Close the checkout dialog cleanly
       onOpenChange(false);
       setStep("input");
     } catch (err) {
+      submittedRef.current = false;
+      setIsSubmitting(false);
       console.error("Payment confirmation failed:", err);
       toast.error("Failed to complete payment. Please try again.");
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
+  const modeDisplayLabel =
+    paymentMode === "cash"
+      ? "Cash"
+      : paymentMode === "upi"
+      ? "UPI Transfer"
+      : "Split (Cash + UPI)";
+
+  const confirmationReceivedTotal =
+    paymentMode === "cash"
+      ? cashReceived
+      : paymentMode === "upi"
+      ? totalBill
+      : splitTotalPaid;
+
+  const confirmationChangeDue =
+    paymentMode === "cash"
+      ? changeDue
+      : paymentMode === "split"
+      ? splitChangeDue
+      : 0;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Zero vertical scrolling: compact max height and clean padding */}
-      <DialogContent className="max-h-[85vh] sm:max-w-[460px] p-5 overflow-hidden">
+      <DialogContent className="max-h-[90vh] overflow-y-auto p-5 sm:max-w-[465px]">
         {step === "input" ? (
-          /* ================= VIEW 1: PAYMENT INPUT ================= */
-          <div className="space-y-3.5">
-            {/* Header: Title + Total Bill Amount in one compact row */}
-            <DialogHeader className="p-0">
-              <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-2.5">
-                <div>
-                  <DialogTitle className="text-base font-bold text-black flex items-center gap-1.5">
-                    <Wallet size={18} className="text-[#FF7A00]" />
+          <div className="space-y-4">
+            <DialogHeader className="border-b border-slate-200 p-0 pb-3 pr-9 dark:border-[#343A40]">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-[#991B1B] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+                  <Wallet size={18} />
+                </div>
+                <div className="min-w-0">
+                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
                     Process Payment
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-gray-500">
-                    Choose mode and tender amount
+                  <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Select payment channel &amp; verify tendered amount
                   </DialogDescription>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-gray-400 block leading-tight">
-                    Total Bill
-                  </span>
-                  <span className="text-2xl font-black text-black tracking-tight leading-tight">
-                    ₹{totalBill.toFixed(2)}
-                  </span>
                 </div>
               </div>
             </DialogHeader>
 
-            {/* Payment Mode Selector: 3 compact tabs */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100/80 rounded-xl">
+            {/* Dedicated Total Payable Strip (clear of dialog close button) */}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200/80 bg-red-50/75 px-3.5 py-2.5 dark:border-red-900/50 dark:bg-red-950/30">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Total Payable
+              </span>
+              <span className="text-2xl font-extrabold tracking-tight text-[#991B1B] dark:text-red-400 financial-value">
+                ₹{totalBill.toFixed(2)}
+              </span>
+            </div>
+
+            {/* Payment Channel Tabs */}
+            <div
+              className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-[#343A40] dark:bg-[#141619]"
+              role="group"
+              aria-label="Payment method"
+            >
               {[
                 { id: "cash", label: "Cash", icon: Coins },
                 { id: "upi", label: "UPI", icon: Smartphone },
@@ -296,12 +348,14 @@ export function CheckoutDialog({
                   <button
                     key={id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleModeChange(id as PaymentMethod)}
-                    className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    className={cn(
+                      "flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all",
                       isSelected
-                        ? "bg-white text-[#FF7A00] shadow-xs ring-1 ring-black/5"
-                        : "text-gray-600 hover:text-black hover:bg-white/50"
-                    }`}
+                        ? "bg-[#991B1B] text-white shadow-xs dark:bg-[#B91C1C]"
+                        : "text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#1E2226] dark:hover:text-white"
+                    )}
                   >
                     <Icon size={14} />
                     <span>{label}</span>
@@ -310,27 +364,29 @@ export function CheckoutDialog({
               })}
             </div>
 
-            {/* 1. CASH PAYMENT MODE */}
+            {/* 1. CASH MODE */}
             {paymentMode === "cash" && (
               <div className="space-y-3">
-                {/* Cash Received Input */}
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <label
                       htmlFor="cash-amount-input"
-                      className="font-bold text-gray-900 flex items-center gap-1"
+                      className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"
                     >
-                      <Coins size={13} className="text-[#FF7A00]" />
-                      <span>Cash Received from Customer</span>
-                      <span className="text-red-500 font-bold">*</span>
+                      <Coins
+                        size={13}
+                        className="text-[#991B1B] dark:text-red-400"
+                      />
+                      <span>Cash Received</span>
+                      <span className="font-bold text-red-500">*</span>
                     </label>
-                    <span className="text-gray-500 font-medium text-[11px]">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 financial-value">
                       Bill: <strong>₹{totalBill.toFixed(2)}</strong>
                     </span>
                   </div>
 
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-gray-500">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-slate-400">
                       ₹
                     </span>
                     <Input
@@ -348,18 +404,25 @@ export function CheckoutDialog({
                           handleProceedToConfirmation();
                         }
                       }}
-                      className={`h-10 pl-7 pr-8 text-base font-extrabold text-black ${
-                        validationError && (cashReceived <= 0 || isCashUnderpaid)
-                          ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500"
-                          : "border-orange-300 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00]"
-                      }`}
+                      className={cn(
+                        "h-10 bg-white pl-7 pr-8 text-base font-bold financial-value dark:bg-[#141619]",
+                        (validationError || isCashUnderpaid) &&
+                          (cashReceived <= 0 || isCashUnderpaid)
+                          ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20"
+                          : ""
+                      )}
                     />
                     {cashAmountInput && (
                       <button
                         type="button"
-                        onClick={() => setCashAmountInput("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                        onClick={() => {
+                          setCashAmountInput("");
+                          setValidationError("");
+                          cashInputRef.current?.focus();
+                        }}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                         title="Clear"
+                        aria-label="Clear cash amount"
                       >
                         <X size={14} />
                       </button>
@@ -367,283 +430,398 @@ export function CheckoutDialog({
                   </div>
                 </div>
 
-                {/* Quick Tender Pills (compact single row) */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold text-gray-500 mr-0.5">Quick:</span>
+                {/* Quick Tender Denominations */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    Quick:
+                  </span>
                   {quickTenderOptions.map((opt) => {
-                    const isOptActive = cashReceived === opt;
+                    const isOptActive = Math.abs(cashReceived - opt) < 0.001;
                     return (
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => setCashAmountInput(opt.toFixed(2))}
-                        className={`rounded-md px-2 py-1 text-xs font-bold transition-all ${
+                        onClick={() => {
+                          setCashAmountInput(opt.toFixed(2));
+                          setValidationError("");
+                        }}
+                        className={cn(
+                          "cursor-pointer rounded-md border px-2.5 py-1 text-xs font-bold financial-value transition-all",
                           isOptActive
-                            ? "bg-[#FF7A00] text-white shadow-xs"
-                            : "border border-gray-200 bg-white text-gray-800 hover:border-orange-300 hover:bg-orange-50"
-                        }`}
+                            ? "border-[#991B1B] bg-[#991B1B] text-white shadow-xs dark:border-[#B91C1C] dark:bg-[#B91C1C]"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50/70 hover:text-[#991B1B] dark:border-[#343A40] dark:bg-[#252A30] dark:text-slate-200 dark:hover:border-red-900/50 dark:hover:text-red-400"
+                        )}
                       >
-                        {opt === totalBill ? `Exact ₹${opt.toFixed(0)}` : `₹${opt.toFixed(0)}`}
+                        {Math.abs(opt - totalBill) < 0.001
+                          ? `Exact ₹${formatCurrencyLabel(opt)}`
+                          : `₹${formatCurrencyLabel(opt)}`}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Balance / Change Display Card */}
+                {/* Change / Balance Readout */}
                 {hasCashChange ? (
-                  <div className="rounded-xl border-2 border-emerald-500 bg-emerald-50 p-2.5 shadow-xs">
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/40">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-emerald-950 font-bold text-xs uppercase tracking-wide">
-                        <HandCoins size={15} className="text-emerald-700" />
-                        <span>Balance to Return</span>
+                      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
+                        <HandCoins size={15} />
+                        <span>Change to Return</span>
                       </div>
-                      <span className="text-2xl font-black text-emerald-700">
+                      <span className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 financial-value">
                         ₹{changeDue.toFixed(2)}
                       </span>
                     </div>
-                    <div className="mt-1 text-[11px] font-semibold text-emerald-900 flex justify-between border-t border-emerald-200/60 pt-1">
-                      <span>Collect: <strong>₹{cashReceived.toFixed(2)}</strong></span>
-                      <span>Return: <strong className="text-emerald-800">₹{changeDue.toFixed(2)}</strong></span>
+                    <div className="mt-1.5 flex justify-between border-t border-emerald-200/70 pt-1.5 text-[11px] font-medium text-emerald-800 financial-value dark:border-emerald-900/50 dark:text-emerald-200">
+                      <span>Collect: ₹{cashReceived.toFixed(2)}</span>
+                      <span>Return: ₹{changeDue.toFixed(2)}</span>
                     </div>
                   </div>
                 ) : isCashExact ? (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-2.5 text-xs text-blue-950 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold">
-                      <CheckCircle2 size={15} className="text-blue-600" />
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <CheckCircle2
+                        size={15}
+                        className="text-blue-600 dark:text-blue-400"
+                      />
                       <span>Exact Cash Received</span>
                     </div>
-                    <span className="font-extrabold text-blue-700">₹0.00 Change</span>
+                    <span className="font-bold financial-value">
+                      ₹0.00 Change
+                    </span>
                   </div>
                 ) : isCashUnderpaid ? (
-                  <div className="rounded-xl border border-rose-300 bg-rose-50/80 p-2.5 text-xs text-rose-950 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                      <AlertCircle size={15} className="text-rose-600" />
-                      <span>Remaining Due</span>
+                  <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <AlertCircle
+                        size={15}
+                        className="text-red-600 dark:text-red-400"
+                      />
+                      <span>Insufficient Cash · Remaining Due</span>
                     </div>
-                    <span className="font-extrabold text-rose-600">₹{cashRemaining.toFixed(2)}</span>
+                    <span className="font-bold text-red-700 dark:text-red-300 financial-value">
+                      ₹{cashRemaining.toFixed(2)}
+                    </span>
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50/50 p-2 text-center text-xs text-gray-500">
-                    Enter the cash received or tap a quick tender amount above.
+                  <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-2.5 text-center text-xs text-slate-500 dark:border-[#343A40] dark:bg-[#141619] dark:text-slate-400">
+                    Enter cash tendered or select a quick amount above.
                   </div>
                 )}
               </div>
             )}
 
-            {/* 2. UPI PAYMENT MODE */}
+            {/* 2. UPI MODE */}
             {paymentMode === "upi" && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 font-bold text-blue-950">
-                    <Smartphone size={16} className="text-blue-600" />
+              <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs dark:border-blue-900/60 dark:bg-blue-950/35">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-bold text-blue-900 dark:text-blue-200">
+                    <Smartphone
+                      size={16}
+                      className="text-blue-600 dark:text-blue-400"
+                    />
                     <span>UPI Transfer (GPay / PhonePe / Paytm)</span>
                   </div>
-                  <Badge className="bg-blue-600 text-white font-bold text-xs">
+                  <Badge variant="info" className="font-bold financial-value">
                     ₹{totalBill.toFixed(2)}
                   </Badge>
                 </div>
-                <p className="text-gray-600 text-[11px]">
-                  Customer will scan the counter QR code. Verify the payment receipt before confirming.
+                <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  Verify the customer&apos;s UPI confirmation message before
+                  finalizing the bill.
                 </p>
               </div>
             )}
 
-            {/* 3. SPLIT PAYMENT MODE */}
+            {/* 3. SPLIT MODE */}
             {paymentMode === "split" && (
-              <div className="space-y-2 rounded-xl border border-gray-200 bg-gray-50/60 p-2.5 text-xs">
-                <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-[#343A40] dark:bg-[#141619]">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="font-bold text-gray-800 text-[11px] flex items-center gap-0.5">
-                      <span>Cash (₹)</span>
-                      <span className="text-red-500 font-bold">*</span>
+                    <label
+                      htmlFor="split-cash-input"
+                      className="flex items-center gap-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>Cash Amount</span>
+                      <span className="font-bold text-red-500">*</span>
                     </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="0.00"
-                      value={cashAmountInput}
-                      onChange={(e) => handleCashChange(e.target.value)}
-                      className={`h-8 bg-white text-xs font-bold ${
-                        validationError && cashReceived <= 0
-                          ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500"
-                          : ""
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                        ₹
+                      </span>
+                      <Input
+                        id="split-cash-input"
+                        ref={splitCashInputRef}
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0.00"
+                        value={cashAmountInput}
+                        onChange={(e) => handleCashChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleProceedToConfirmation();
+                          }
+                        }}
+                        className={cn(
+                          "h-9 bg-white pl-6 text-xs font-bold financial-value dark:bg-[#1E2226]",
+                          (validationError || splitRemaining > 0) &&
+                            cashReceived <= 0
+                            ? "border-red-500"
+                            : ""
+                        )}
+                      />
+                    </div>
                   </div>
                   <div className="space-y-1">
-                    <label className="font-bold text-gray-800 text-[11px] flex items-center gap-0.5">
-                      <span>UPI (₹)</span>
-                      <span className="text-red-500 font-bold">*</span>
+                    <label
+                      htmlFor="split-upi-input"
+                      className="flex items-center gap-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>UPI Amount</span>
+                      <span className="font-bold text-red-500">*</span>
                     </label>
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="0.00"
-                      value={upiAmountInput}
-                      onChange={(e) => handleUpiChange(e.target.value)}
-                      className={`h-8 bg-white text-xs font-bold ${
-                        validationError && upiAmount <= 0
-                          ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500"
-                          : ""
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                        ₹
+                      </span>
+                      <Input
+                        id="split-upi-input"
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0.00"
+                        value={upiAmountInput}
+                        onChange={(e) => handleUpiChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleProceedToConfirmation();
+                          }
+                        }}
+                        className={cn(
+                          "h-9 bg-white pl-6 text-xs font-bold financial-value dark:bg-[#1E2226]",
+                          (validationError || splitRemaining > 0) &&
+                            upiAmount <= 0
+                            ? "border-red-500"
+                            : ""
+                        )}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center text-[11px] pt-1 border-t border-gray-200 font-bold">
-                  <span className="text-gray-500">Total: ₹{splitTotalPaid.toFixed(2)} / ₹{totalBill.toFixed(2)}</span>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-[11px] font-semibold financial-value dark:border-[#343A40]">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Entered: ₹{splitTotalPaid.toFixed(2)} / ₹
+                    {totalBill.toFixed(2)}
+                  </span>
                   {splitRemaining > 0 ? (
-                    <span className="text-rose-600">Due: ₹{splitRemaining.toFixed(2)}</span>
+                    <span className="text-red-600 dark:text-red-400">
+                      Remaining Due: ₹{splitRemaining.toFixed(2)}
+                    </span>
+                  ) : splitChangeDue > 0 ? (
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      Change: ₹{splitChangeDue.toFixed(2)}
+                    </span>
                   ) : (
-                    <span className="text-emerald-700">Change: ₹{splitChangeDue.toFixed(2)}</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      Exact Split Matched
+                    </span>
                   )}
                 </div>
               </div>
             )}
 
-            {/* Validation Error Banner */}
             {validationError && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 p-2 text-xs font-semibold text-red-700 animate-in fade-in-50">
-                <AlertCircle size={14} className="shrink-0 text-red-600" />
+              <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                <AlertCircle size={14} className="shrink-0" />
                 <span>{validationError}</span>
               </div>
             )}
 
-            {/* Step 1 Primary Action Button */}
-            <div className="pt-1">
-              <Button
-                type="button"
-                onClick={handleProceedToConfirmation}
-                disabled={isSubmitting}
-                className="w-full h-10 text-xs sm:text-sm font-bold text-white bg-[#FF7A00] hover:bg-[#E66E00] shadow-sm gap-1.5 transition-all active:scale-[0.99]"
-              >
-                {hasCashChange ? (
-                  <>
-                    <HandCoins size={16} />
-                    <span>Confirm Payment & Return Balance (₹{changeDue.toFixed(2)})</span>
-                    <ArrowRight size={14} className="ml-1" />
-                  </>
-                ) : isCashUnderpaid ? (
-                  <>
-                    <AlertCircle size={16} />
-                    <span>Incomplete Cash (₹{cashRemaining.toFixed(2)} Due)</span>
-                    <ArrowRight size={14} className="ml-1" />
-                  </>
-                ) : isCashEmpty && paymentMode === "cash" ? (
-                  <>
-                    <span>Enter Cash Received & Proceed</span>
-                    <ArrowRight size={14} className="ml-1" />
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 size={16} />
-                    <span>Confirm Payment · ₹{totalBill.toFixed(2)}</span>
-                    <ArrowRight size={14} className="ml-1" />
-                  </>
-                )}
-              </Button>
-            </div>
+            <Button
+              type="button"
+              onClick={handleProceedToConfirmation}
+              disabled={isSubmitting || !isPaymentValid}
+              className="h-10 w-full gap-1.5 text-xs font-bold shadow-xs sm:text-sm"
+            >
+              {hasCashChange ? (
+                <>
+                  <HandCoins size={16} />
+                  <span>
+                    Proceed &amp; Return Balance (₹{changeDue.toFixed(2)})
+                  </span>
+                  <ArrowRight size={14} />
+                </>
+              ) : isCashUnderpaid && paymentMode === "cash" ? (
+                <>
+                  <AlertCircle size={16} />
+                  <span>
+                    Insufficient Cash (₹{cashRemaining.toFixed(2)} Due)
+                  </span>
+                </>
+              ) : isCashEmpty && paymentMode === "cash" ? (
+                <span>Enter Cash Received to Continue</span>
+              ) : paymentMode === "split" && !isPaymentValid ? (
+                <span>
+                  {splitRemaining > 0
+                    ? `Split Due: ₹${splitRemaining.toFixed(2)}`
+                    : "Enter Cash & UPI Amounts"}
+                </span>
+              ) : (
+                <>
+                  <CheckCircle2 size={16} />
+                  <span>Review Payment · ₹{totalBill.toFixed(2)}</span>
+                  <ArrowRight size={14} />
+                </>
+              )}
+            </Button>
           </div>
         ) : (
-          /* ================= VIEW 2: COMFORTABLE PAYMENT CONFIRMATION ================= */
-          <div className="space-y-3.5">
-            <DialogHeader className="p-0">
-              <div className="flex items-center gap-2.5 border-b border-gray-100 pb-2">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-[#FF7A00]">
-                  <HandCoins size={20} />
+          /* ================= STEP 2: PAYMENT CONFIRMATION ================= */
+          <div className="space-y-4">
+            <DialogHeader className="border-b border-slate-200 p-0 pb-3 pr-9 dark:border-[#343A40]">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-[#991B1B] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+                  <HandCoins size={18} />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-gray-900">
+                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
                     Payment Confirmation
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-gray-500">
-                    Please verify payment details before completing the bill.
+                  <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Verify settled amounts before completing invoice.
                   </DialogDescription>
                 </div>
               </div>
             </DialogHeader>
 
-            {/* Calculations Breakdown Card */}
-            <div className="rounded-xl border border-gray-200 bg-gray-50/90 p-3 space-y-2 text-xs">
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs dark:border-[#343A40] dark:bg-[#141619]">
               <div className="flex items-center justify-between">
-                <span className="text-gray-600 font-medium">Total Food Bill:</span>
-                <span className="font-extrabold text-black text-sm">₹{totalBill.toFixed(2)}</span>
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  Payment Method
+                </span>
+                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800 dark:border-[#343A40] dark:bg-[#252A30] dark:text-slate-100">
+                  {modeDisplayLabel}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-600 dark:text-slate-400">
+                  Bill Total
+                </span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white financial-value">
+                  ₹{totalBill.toFixed(2)}
+                </span>
               </div>
 
               {paymentMode === "cash" && (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-600 font-medium">Cash Received:</span>
-                    <span className="font-extrabold text-black text-sm">₹{cashReceived.toFixed(2)}</span>
-                  </div>
-
-                  <div className="border-t border-gray-200 pt-2 flex items-center justify-between">
-                    <span className="font-bold text-gray-900 text-xs uppercase tracking-wide">
-                      Balance to Return:
-                    </span>
-                    <span className="text-2xl font-black text-emerald-700">
-                      ₹{changeDue.toFixed(2)}
-                    </span>
-                  </div>
-                </>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    Cash Received
+                  </span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white financial-value">
+                    ₹{cashReceived.toFixed(2)}
+                  </span>
+                </div>
               )}
 
               {paymentMode === "upi" && (
-                <div className="border-t border-gray-200 pt-2 flex items-center justify-between">
-                  <span className="font-bold text-gray-900 text-xs">UPI Received:</span>
-                  <span className="text-xl font-black text-blue-700">₹{totalBill.toFixed(2)}</span>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-600 dark:text-slate-400">
+                    UPI Received
+                  </span>
+                  <span className="text-sm font-bold text-blue-700 dark:text-blue-400 financial-value">
+                    ₹{totalBill.toFixed(2)}
+                  </span>
                 </div>
               )}
 
               {paymentMode === "split" && (
                 <>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600 font-medium">Cash Received:</span>
-                    <span className="font-bold text-black">₹{cashReceived.toFixed(2)}</span>
+                    <span className="font-medium text-slate-600 dark:text-slate-400">
+                      Cash Tendered
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white financial-value">
+                      ₹{cashReceived.toFixed(2)}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-600 font-medium">UPI Received:</span>
-                    <span className="font-bold text-black">₹{upiAmount.toFixed(2)}</span>
+                    <span className="font-medium text-slate-600 dark:text-slate-400">
+                      UPI Received
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white financial-value">
+                      ₹{upiAmount.toFixed(2)}
+                    </span>
                   </div>
-                  {splitChangeDue > 0 && (
-                    <div className="border-t border-gray-200 pt-2 flex items-center justify-between">
-                      <span className="font-bold text-gray-900 text-xs">Balance to Return:</span>
-                      <span className="text-2xl font-black text-emerald-700">
-                        ₹{splitChangeDue.toFixed(2)}
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-slate-600 dark:text-slate-400">
+                      Total Received
+                    </span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white financial-value">
+                      ₹{confirmationReceivedTotal.toFixed(2)}
+                    </span>
+                  </div>
                 </>
               )}
+
+              <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 dark:border-[#343A40]">
+                <span className="font-bold uppercase tracking-wide text-slate-800 dark:text-slate-200">
+                  {confirmationChangeDue > 0
+                    ? "Balance to Return"
+                    : "Remaining Balance"}
+                </span>
+                <span
+                  className={cn(
+                    "text-xl font-extrabold financial-value",
+                    confirmationChangeDue > 0
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-slate-900 dark:text-white"
+                  )}
+                >
+                  ₹{confirmationChangeDue.toFixed(2)}
+                </span>
+              </div>
             </div>
 
-            {/* Instruction Banner */}
-            <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-950">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
               {paymentMode === "cash" && changeDue > 0 ? (
                 <>
                   Collect <strong>₹{cashReceived.toFixed(2)}</strong> and return{" "}
-                  <span className="text-emerald-700 underline decoration-2">
-                    ₹{changeDue.toFixed(2)}
-                  </span>{" "}
+                  <strong className="underline">₹{changeDue.toFixed(2)}</strong>{" "}
                   change to customer.
                 </>
               ) : paymentMode === "cash" ? (
-                <>Collect exact cash of ₹{cashReceived.toFixed(2)} from customer.</>
+                <>
+                  Collect exact cash of <strong>₹{cashReceived.toFixed(2)}</strong>{" "}
+                  from customer.
+                </>
               ) : paymentMode === "upi" ? (
-                <>Verify ₹{totalBill.toFixed(2)} is received via UPI transfer.</>
+                <>
+                  Confirm <strong>₹{totalBill.toFixed(2)}</strong> received via
+                  UPI transfer.
+                </>
+              ) : splitChangeDue > 0 ? (
+                <>
+                  Collect ₹{confirmationReceivedTotal.toFixed(2)} split payment
+                  and return <strong>₹{splitChangeDue.toFixed(2)}</strong>{" "}
+                  change.
+                </>
               ) : (
-                <>Split payment verified. Complete transaction.</>
+                <>Split payment verified. Ready to complete invoice.</>
               )}
             </div>
 
-            {/* Step 2 Action Buttons: Back / Edit vs Confirm & Finish */}
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setStep("input")}
                 disabled={isSubmitting}
-                className="flex-1 h-10 border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold text-xs gap-1"
+                className="h-10 flex-1 gap-1.5 border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#343A40] dark:text-slate-200 dark:hover:bg-[#252A30]"
               >
                 <ArrowLeft size={14} />
                 <span>Back / Edit</span>
@@ -652,15 +830,15 @@ export function CheckoutDialog({
               <Button
                 type="button"
                 onClick={executeFinalPayment}
-                disabled={isSubmitting}
-                className="flex-1 h-10 bg-[#FF7A00] hover:bg-[#E66E00] text-white font-bold text-xs gap-1.5 shadow-sm"
+                disabled={isSubmitting || !isPaymentValid}
+                className="h-10 flex-1 gap-1.5 bg-[#991B1B] text-xs font-bold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
               >
                 {isSubmitting ? (
                   <span>Processing...</span>
                 ) : (
                   <>
-                    <CheckCircle2 size={16} />
-                    <span>Confirm & Complete</span>
+                    <CheckCircle2 size={15} />
+                    <span>Confirm &amp; Complete</span>
                   </>
                 )}
               </Button>

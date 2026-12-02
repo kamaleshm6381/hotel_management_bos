@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { cn } from "@/lib/utils";
 
 const ZOOM_STORAGE_KEY = "hotel_billing_zoom";
 const DEFAULT_ZOOM = 100;
@@ -18,12 +19,17 @@ const MIN_ZOOM = 75;
 const MAX_ZOOM = 150;
 const ZOOM_STEP = 10;
 
+const emptySubscribe = () => () => {};
+
 export function DisplayControls() {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
-  const [isClient, setIsClient] = useState(false);
 
-  // Apply zoom to document root
   const applyZoom = useCallback((newZoom: number, showToast = false) => {
     const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, newZoom));
     setZoom(clamped);
@@ -31,8 +37,13 @@ export function DisplayControls() {
     if (typeof window !== "undefined") {
       try {
         const factor = clamped / 100;
-        document.documentElement.style.setProperty("--zoom-factor", String(factor));
-        (document.documentElement.style as unknown as Record<string, string>).zoom = `${clamped}%`;
+        document.documentElement.style.setProperty(
+          "--zoom-factor",
+          String(factor)
+        );
+        (
+          document.documentElement.style as unknown as Record<string, string>
+        ).zoom = `${clamped}%`;
         localStorage.setItem(ZOOM_STORAGE_KEY, String(clamped));
       } catch (err) {
         console.error("Failed to apply zoom:", err);
@@ -48,38 +59,42 @@ export function DisplayControls() {
     }
   }, []);
 
-  // Initialize zoom and fullscreen listener on mount
   useEffect(() => {
-    setIsClient(true);
+    if (!isClient) return;
 
-    // Read stored zoom
     try {
       const stored = localStorage.getItem(ZOOM_STORAGE_KEY);
       if (stored) {
         const parsed = parseInt(stored, 10);
         if (!isNaN(parsed) && parsed >= MIN_ZOOM && parsed <= MAX_ZOOM) {
-          applyZoom(parsed);
+          const factor = parsed / 100;
+          document.documentElement.style.setProperty(
+            "--zoom-factor",
+            String(factor)
+          );
+          (
+            document.documentElement.style as unknown as Record<string, string>
+          ).zoom = `${parsed}%`;
+          queueMicrotask(() => setZoom(parsed));
         }
       }
     } catch {
-      // ignore
-    }
-
-    // Check initial fullscreen state
-    if (typeof document !== "undefined") {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      // ignore storage errors
     }
 
     const handleFullscreenChange = () => {
       const full = Boolean(
         document.fullscreenElement ||
-        (document as unknown as Record<string, unknown>).webkitFullscreenElement ||
-        (document as unknown as Record<string, unknown>).mozFullScreenElement ||
-        (document as unknown as Record<string, unknown>).msFullscreenElement
+          (document as unknown as Record<string, unknown>)
+            .webkitFullscreenElement ||
+          (document as unknown as Record<string, unknown>)
+            .mozFullScreenElement ||
+          (document as unknown as Record<string, unknown>).msFullscreenElement
       );
       setIsFullscreen(full);
     };
 
+    handleFullscreenChange();
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     document.addEventListener("mozfullscreenchange", handleFullscreenChange);
@@ -87,13 +102,15 @@ export function DisplayControls() {
 
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
-      document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
       document.removeEventListener("mozfullscreenchange", handleFullscreenChange);
       document.removeEventListener("MSFullscreenChange", handleFullscreenChange);
     };
-  }, [applyZoom]);
+  }, [isClient]);
 
-  // Toggle Full Screen
   const toggleFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
@@ -113,8 +130,8 @@ export function DisplayControls() {
         } else if (docEl.msRequestFullscreen) {
           await docEl.msRequestFullscreen();
         }
-        toast.success("Full Screen Mode enabled (Cover Display)", {
-          description: "Press Esc or the exit button to return.",
+        toast.success("Full Screen Mode enabled", {
+          description: "Press Esc or click Exit Full Screen to return.",
         });
       } else {
         const doc = document as unknown as {
@@ -143,60 +160,47 @@ export function DisplayControls() {
     }
   };
 
-  const handleZoomIn = () => {
-    applyZoom(zoom + ZOOM_STEP, true);
-  };
-
-  const handleZoomOut = () => {
-    applyZoom(zoom - ZOOM_STEP, true);
-  };
-
-  const handleResetZoom = () => {
-    applyZoom(DEFAULT_ZOOM, true);
-  };
-
   if (!isClient) {
     return null;
   }
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2">
-      {/* Theme Selector: Light / Dark / System */}
       <ThemeToggle />
 
       {/* Zoom Controls Pill */}
       <div
-        className="flex items-center rounded-lg border border-orange-200 bg-orange-50/60 p-0.5 shadow-xs transition-colors hover:border-orange-300 dark:border-zinc-800 dark:bg-zinc-900/80 dark:hover:border-zinc-700"
+        className="flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 shadow-xs transition-colors dark:border-[#343A40] dark:bg-[#141619]"
         title="Adjust application display size"
       >
         <button
           type="button"
-          onClick={handleZoomOut}
+          onClick={() => applyZoom(zoom - ZOOM_STEP, true)}
           disabled={zoom <= MIN_ZOOM}
           aria-label="Zoom out"
           title={`Zoom out (-${ZOOM_STEP}%)`}
-          className="flex size-7 items-center justify-center rounded-md text-gray-700 transition-colors hover:bg-white hover:text-black hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-white hover:text-slate-900 hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-[#252A30] dark:hover:text-white"
         >
           <ZoomOut size={14} />
         </button>
 
         <button
           type="button"
-          onClick={handleResetZoom}
+          onClick={() => applyZoom(DEFAULT_ZOOM, true)}
           aria-label="Reset zoom to 100%"
           title="Click to reset zoom to 100%"
-          className="flex min-w-[42px] items-center justify-center px-1 text-xs font-bold text-black transition-colors hover:text-[#FF7A00] dark:text-zinc-100 dark:hover:text-orange-400"
+          className="flex min-w-[42px] cursor-pointer items-center justify-center px-1 text-xs font-bold text-slate-800 financial-value transition-colors hover:text-[#991B1B] dark:text-slate-100 dark:hover:text-red-400"
         >
           {zoom}%
         </button>
 
         <button
           type="button"
-          onClick={handleZoomIn}
+          onClick={() => applyZoom(zoom + ZOOM_STEP, true)}
           disabled={zoom >= MAX_ZOOM}
           aria-label="Zoom in"
           title={`Zoom in (+${ZOOM_STEP}%)`}
-          className="flex size-7 items-center justify-center rounded-md text-gray-700 transition-colors hover:bg-white hover:text-black hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-white hover:text-slate-900 hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-[#252A30] dark:hover:text-white"
         >
           <ZoomIn size={14} />
         </button>
@@ -204,17 +208,17 @@ export function DisplayControls() {
         {zoom !== DEFAULT_ZOOM && (
           <button
             type="button"
-            onClick={handleResetZoom}
+            onClick={() => applyZoom(DEFAULT_ZOOM, true)}
             aria-label="Reset zoom"
             title="Reset to 100%"
-            className="flex size-6 items-center justify-center rounded-md text-orange-600 transition-colors hover:bg-white hover:text-[#FF7A00] dark:text-orange-400 dark:hover:bg-zinc-800"
+            className="flex size-6 cursor-pointer items-center justify-center rounded-md text-[#991B1B] transition-colors hover:bg-white dark:text-red-400 dark:hover:bg-[#252A30]"
           >
             <RotateCcw size={11} />
           </button>
         )}
       </div>
 
-      {/* Full Screen Toggle Button */}
+      {/* Full Screen Toggle */}
       <Button
         type="button"
         variant="outline"
@@ -224,23 +228,24 @@ export function DisplayControls() {
         title={
           isFullscreen
             ? "Exit Full Screen mode (Esc)"
-            : "Enter Full Screen to cover the whole display (F11)"
+            : "Enter Full Screen mode (F11)"
         }
-        className={`h-8 gap-1.5 border font-semibold shadow-xs transition-all ${
+        className={cn(
+          "h-8 gap-1.5 font-semibold shadow-xs transition-all",
           isFullscreen
-            ? "border-[#FF7A00] bg-[#FF7A00] text-white hover:bg-[#E66E00] hover:text-white"
-            : "border-orange-200 bg-white text-black hover:border-orange-300 hover:bg-orange-50 hover:text-[#FF7A00] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-orange-400"
-        }`}
+            ? "border-[#991B1B] bg-[#991B1B] text-white hover:bg-[#7A1216] hover:text-white dark:border-[#B91C1C] dark:bg-[#B91C1C]"
+            : "border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50/70 hover:text-[#991B1B] dark:border-[#343A40] dark:bg-[#1E2226] dark:text-slate-200 dark:hover:border-red-900/50 dark:hover:bg-[#252A30] dark:hover:text-red-400"
+        )}
       >
         {isFullscreen ? (
           <>
             <Minimize2 size={14} />
-            <span className="hidden sm:inline text-xs">Exit Full Screen</span>
+            <span className="hidden xl:inline text-xs">Exit Full Screen</span>
           </>
         ) : (
           <>
             <Maximize2 size={14} />
-            <span className="hidden sm:inline text-xs">Full Screen</span>
+            <span className="hidden xl:inline text-xs">Full Screen</span>
           </>
         )}
       </Button>

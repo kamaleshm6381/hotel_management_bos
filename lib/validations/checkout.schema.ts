@@ -6,13 +6,13 @@ export const checkoutPaymentSchema = z
     totalBill: z.coerce.number().min(0),
     cashReceived: z.coerce
       .number({
-        invalid_type_error: "Cash received must be a valid number",
+        error: "Cash received must be a valid number",
       })
       .min(0, "Cash cannot be negative")
       .default(0),
     upiAmount: z.coerce
       .number({
-        invalid_type_error: "UPI amount must be a valid number",
+        error: "UPI amount must be a valid number",
       })
       .min(0, "UPI amount cannot be negative")
       .default(0),
@@ -55,13 +55,21 @@ export const checkoutPaymentSchema = z
           message: "Please enter a UPI amount greater than ₹0 for split payment.",
         });
       } else {
-        const totalPaid = data.cashReceived + data.upiAmount;
-        if (totalPaid < data.totalBill) {
-          const remaining = (data.totalBill - totalPaid).toFixed(2);
+        const totalPaid =
+          Math.round((data.cashReceived + data.upiAmount) * 100) / 100;
+        const diff = Math.round((data.totalBill - totalPaid) * 100) / 100;
+        if (diff > 0.01) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["cashReceived"],
-            message: `Combined payment (₹${totalPaid.toFixed(2)}) is less than total bill (₹${data.totalBill.toFixed(2)}). ₹${remaining} still due.`,
+            message: `Combined payment (₹${totalPaid.toFixed(2)}) is less than total bill (₹${data.totalBill.toFixed(2)}). ₹${diff.toFixed(2)} remaining due.`,
+          });
+        } else if (diff < -0.01) {
+          const excess = Math.abs(diff).toFixed(2);
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["cashReceived"],
+            message: `Combined payment (₹${totalPaid.toFixed(2)}) exceeds total bill (₹${data.totalBill.toFixed(2)}) by ₹${excess}. Adjust amounts to match exact total.`,
           });
         }
       }

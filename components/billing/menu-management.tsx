@@ -1,26 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { toast } from "sonner";
 import {
   Plus,
   Pencil,
   Trash2,
-  ArrowUpDown,
   Search,
   X,
   Tags,
   RotateCcw,
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+  UtensilsCrossed,
+  ImagePlus,
+  Upload,
 } from "lucide-react";
 
 import { useMenuStore } from "@/stores/menu.store";
 import type { FoodCategory, FoodItem } from "@/features/billing/menu.types";
+import {
+  processUploadedFoodImage,
+  resolveFoodImageUrl,
+} from "@/features/billing/menu-images";
+import { FoodImage } from "@/components/billing/food-image";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +63,16 @@ import {
   categorySchema,
   type FoodItemFormData,
 } from "@/lib/validations/menu.schema";
+import { PageHeader } from "@/components/common/page-header";
+import { StatusBadge } from "@/components/common/status-badge";
+import {
+  DataTableContainer,
+  ErpTable,
+  TableEmptyState,
+  TablePagination,
+  TableScrollWrapper,
+  TableSortHeader,
+} from "@/components/common/data-table";
 
 type MenuFormValues = FoodItemFormData;
 
@@ -73,6 +86,7 @@ const defaultFormValues: MenuFormValues = {
   price: 0,
   category: "",
   available: "true",
+  imageUrl: "",
 };
 
 export function MenuManagement() {
@@ -98,13 +112,17 @@ export function MenuManagement() {
   // Single Item Add/Edit/Delete Confirmation
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-  const [pendingDeleteItem, setPendingDeleteItem] = useState<FoodItem | null>(null);
-  const [pendingFormValues, setPendingFormValues] = useState<MenuFormValues | null>(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<FoodItem | null>(
+    null
+  );
+  const [pendingFormValues, setPendingFormValues] =
+    useState<MenuFormValues | null>(null);
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("All");
-  const [availabilityFilter, setAvailabilityFilter] = useState<AvailabilityFilter>("All");
+  const [availabilityFilter, setAvailabilityFilter] =
+    useState<AvailabilityFilter>("All");
 
   // Sorting
   const [sortField, setSortField] = useState<SortField>("name");
@@ -128,8 +146,10 @@ export function MenuManagement() {
   const [deleteCategoryWithItems, setDeleteCategoryWithItems] = useState(false);
 
   // Clear All Categories Modal State
-  const [clearAllCategoriesModalOpen, setClearAllCategoriesModalOpen] = useState(false);
-  const [deleteItemsOnClearCategories, setDeleteItemsOnClearCategories] = useState(false);
+  const [clearAllCategoriesModalOpen, setClearAllCategoriesModalOpen] =
+    useState(false);
+  const [deleteItemsOnClearCategories, setDeleteItemsOnClearCategories] =
+    useState(false);
 
   // Bulk Remove All Items Modal State
   const [removeAllModalOpen, setRemoveAllModalOpen] = useState(false);
@@ -137,6 +157,11 @@ export function MenuManagement() {
 
   // Reset Menu to Default Modal State
   const [resetMenuModalOpen, setResetMenuModalOpen] = useState(false);
+
+  // Dish Image Upload State
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imageUploadError, setImageUploadError] = useState("");
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
 
   const {
     register,
@@ -153,6 +178,8 @@ export function MenuManagement() {
 
   const selectedCategory = watch("category");
   const selectedAvailability = watch("available");
+  const watchedImageUrl = watch("imageUrl") || "";
+  const isUploadedDataUrl = watchedImageUrl.startsWith("data:image/");
 
   useEffect(() => {
     try {
@@ -164,14 +191,11 @@ export function MenuManagement() {
     }
   }, [loadMenu]);
 
-  // If active filter was a deleted category, reset to "All"
-  useEffect(() => {
-    if (categoryFilter !== "All" && !categories.includes(categoryFilter)) {
-      setCategoryFilter("All");
-    }
-  }, [categories, categoryFilter]);
+  const effectiveCategoryFilter =
+    categoryFilter !== "All" && !categories.includes(categoryFilter)
+      ? "All"
+      : categoryFilter;
 
-  // Counts of food items per category
   const categoryItemCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const cat of categories) {
@@ -210,71 +234,36 @@ export function MenuManagement() {
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
     return sortedItems.filter((item) => {
-      const matchesSearch = item.name
-        .toLowerCase()
-        .includes(normalizedSearch);
+      const matchesSearch = item.name.toLowerCase().includes(normalizedSearch);
 
       const matchesCategory =
-        categoryFilter === "All" ||
-        item.category.toLowerCase() === categoryFilter.toLowerCase();
+        effectiveCategoryFilter === "All" ||
+        item.category.toLowerCase() === effectiveCategoryFilter.toLowerCase();
 
       const matchesAvailability =
         availabilityFilter === "All" ||
         (availabilityFilter === "Available" && item.available) ||
         (availabilityFilter === "Unavailable" && !item.available);
 
-      return (
-        matchesSearch &&
-        matchesCategory &&
-        matchesAvailability
-      );
+      return matchesSearch && matchesCategory && matchesAvailability;
     });
   }, [
     sortedItems,
     searchTerm,
-    categoryFilter,
+    effectiveCategoryFilter,
     availabilityFilter,
   ]);
 
-  // Reset to first page whenever search, filters, sorting or pageSize changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, categoryFilter, availabilityFilter, sortField, sortAscending, pageSize]);
-
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
 
-  // Automatically adjust if currentPage is out of bounds
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [totalPages, currentPage]);
-
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, filteredItems.length);
   const paginatedItems = useMemo(() => {
-    return filteredItems.slice(startIndex, endIndex);
-  }, [filteredItems, startIndex, endIndex]);
-
-  const getPageNumbers = () => {
-    const pages: (number | string)[] = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      if (currentPage <= 4) {
-        pages.push(1, 2, 3, 4, 5, "...", totalPages);
-      } else if (currentPage >= totalPages - 3) {
-        pages.push(1, "...", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
-      } else {
-        pages.push(1, "...", currentPage - 1, currentPage, currentPage + 1, "...", totalPages);
-      }
-    }
-    return pages;
-  };
+    const startIndex = (safeCurrentPage - 1) * pageSize;
+    return filteredItems.slice(startIndex, startIndex + pageSize);
+  }, [filteredItems, safeCurrentPage, pageSize]);
 
   const handleSort = (field: SortField) => {
+    setCurrentPage(1);
     if (sortField === field) {
       setSortAscending((previous) => !previous);
     } else {
@@ -285,6 +274,8 @@ export function MenuManagement() {
 
   const openAddDialog = () => {
     setEditingItem(null);
+    setImageUploadError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
     const initialCategory = categories[0] || "";
 
     if (categories.length === 0) {
@@ -298,6 +289,7 @@ export function MenuManagement() {
     reset({
       ...defaultFormValues,
       category: initialCategory,
+      imageUrl: "",
     });
     setDialogOpen(true);
   };
@@ -306,12 +298,15 @@ export function MenuManagement() {
     setEditingItem(item);
     setIsInlineCategoryActive(false);
     setInlineCategoryInput("");
+    setImageUploadError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
 
     reset({
       name: item.name,
       price: item.price,
       category: item.category,
       available: item.available ? "true" : "false",
+      imageUrl: resolveFoodImageUrl(item) || "",
     });
 
     setDialogOpen(true);
@@ -322,6 +317,8 @@ export function MenuManagement() {
     setEditingItem(null);
     setIsInlineCategoryActive(false);
     setInlineCategoryInput("");
+    setImageUploadError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
     reset(defaultFormValues);
   };
 
@@ -331,8 +328,39 @@ export function MenuManagement() {
       setEditingItem(null);
       setIsInlineCategoryActive(false);
       setInlineCategoryInput("");
+      setImageUploadError("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       reset(defaultFormValues);
     }
+  };
+
+  const handleImageFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImageUploadError("");
+    setIsProcessingImage(true);
+    try {
+      const dataUrl = await processUploadedFoodImage(file);
+      setValue("imageUrl", dataUrl, { shouldValidate: true, shouldDirty: true });
+      toast.success("Dish image ready to save");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not process selected image.";
+      setImageUploadError(msg);
+      toast.error(msg);
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageUploadError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setValue("imageUrl", "", { shouldValidate: true, shouldDirty: true });
   };
 
   const onSubmit = (values: MenuFormValues) => {
@@ -340,7 +368,6 @@ export function MenuManagement() {
     const price = Number(values.price);
     let category = values.category?.trim() || "";
 
-    // If user typed inline category, use that
     if (isInlineCategoryActive && inlineCategoryInput.trim()) {
       category = inlineCategoryInput.trim();
     }
@@ -354,7 +381,8 @@ export function MenuManagement() {
 
     if (!category) {
       toast.error("Category is required", {
-        description: "Please specify or enter a category name for this dish.",
+        description:
+          "Please specify or enter a category name for this dish.",
       });
       return;
     }
@@ -371,9 +399,11 @@ export function MenuManagement() {
     setConfirmOpen(true);
   };
 
-  const onInvalid = (formErrors: any) => {
-    const firstKey = Object.keys(formErrors)[0];
-    const message = formErrors[firstKey]?.message || "Please fill in all mandatory fields marked with *";
+  const onInvalid = (formErrors: FieldErrors<MenuFormValues>) => {
+    const firstKey = Object.keys(formErrors)[0] as keyof MenuFormValues;
+    const message =
+      formErrors[firstKey]?.message ||
+      "Please fill in all mandatory fields marked with *";
     toast.error(message);
   };
 
@@ -407,6 +437,7 @@ export function MenuManagement() {
 
       if (pendingAction === "add" && pendingFormValues) {
         const values = pendingFormValues;
+        const cleanImageUrl = values.imageUrl?.trim() || undefined;
 
         addMenuItem({
           id: Date.now(),
@@ -414,6 +445,7 @@ export function MenuManagement() {
           price: values.price,
           category: values.category,
           available: values.available === "true",
+          ...(cleanImageUrl ? { imageUrl: cleanImageUrl } : {}),
         });
 
         toast.success("Food item added successfully!", {
@@ -425,11 +457,7 @@ export function MenuManagement() {
         return;
       }
 
-      if (
-        pendingAction === "edit" &&
-        pendingFormValues &&
-        editingItem
-      ) {
+      if (pendingAction === "edit" && pendingFormValues && editingItem) {
         const values = pendingFormValues;
 
         updateMenuItem(editingItem.id, {
@@ -437,6 +465,7 @@ export function MenuManagement() {
           price: values.price,
           category: values.category,
           available: values.available === "true",
+          imageUrl: values.imageUrl?.trim() || "",
         });
 
         toast.success("Food item updated successfully!", {
@@ -470,7 +499,7 @@ export function MenuManagement() {
           : "Food item marked available!",
         {
           description: item.name,
-        },
+        }
       );
     } catch {
       toast.error("Availability update failed!", {
@@ -479,12 +508,12 @@ export function MenuManagement() {
     }
   };
 
-  // Category management handlers
   const handleAddCategorySubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const validation = categorySchema.safeParse({ name: newCategoryName });
     if (!validation.success) {
-      const msg = validation.error.issues[0]?.message || "Invalid category name";
+      const msg =
+        validation.error.issues[0]?.message || "Invalid category name";
       setCategoryError(msg);
       toast.error(msg);
       return;
@@ -504,7 +533,8 @@ export function MenuManagement() {
   const handleInlineAddCategory = () => {
     const validation = categorySchema.safeParse({ name: inlineCategoryInput });
     if (!validation.success) {
-      const msg = validation.error.issues[0]?.message || "Invalid category name";
+      const msg =
+        validation.error.issues[0]?.message || "Invalid category name";
       toast.error(msg);
       return;
     }
@@ -533,7 +563,7 @@ export function MenuManagement() {
 
     deleteCategory(cat, deleteCategoryWithItems);
 
-    if (categoryFilter.toLowerCase() === cat.toLowerCase()) {
+    if (effectiveCategoryFilter.toLowerCase() === cat.toLowerCase()) {
       setCategoryFilter("All");
     }
 
@@ -557,7 +587,6 @@ export function MenuManagement() {
     setClearAllCategoriesModalOpen(false);
   };
 
-  // Bulk Remove Handlers
   const handleTriggerRemoveAll = (target: "all" | string) => {
     setRemoveAllTarget(target);
     setRemoveAllModalOpen(true);
@@ -571,7 +600,9 @@ export function MenuManagement() {
     } else {
       const count = categoryItemCounts[removeAllTarget] || 0;
       removeAllItems(removeAllTarget);
-      toast.success(`Removed all ${count} food items in category "${removeAllTarget}".`);
+      toast.success(
+        `Removed all ${count} food items in category "${removeAllTarget}".`
+      );
     }
     setRemoveAllModalOpen(false);
   };
@@ -592,23 +623,29 @@ export function MenuManagement() {
 
   const hasActiveFilters =
     searchTerm.trim() !== "" ||
-    categoryFilter !== "All" ||
+    effectiveCategoryFilter !== "All" ||
     availabilityFilter !== "All";
 
   const confirmation = {
     add: {
       title: "Add Food Item?",
-      description: `Are you sure you want to add "${pendingFormValues?.name ?? ""}" to your menu?`,
+      description: `Are you sure you want to add "${
+        pendingFormValues?.name ?? ""
+      }" to your menu?`,
       confirmText: "Yes, Add Item",
     },
     edit: {
       title: "Save Changes?",
-      description: `Are you sure you want to save the changes to "${pendingFormValues?.name ?? ""}"?`,
+      description: `Are you sure you want to save changes to "${
+        pendingFormValues?.name ?? ""
+      }"?`,
       confirmText: "Save Changes",
     },
     delete: {
       title: "Delete Food Item?",
-      description: `Are you sure you want to delete "${pendingDeleteItem?.name ?? ""}"? This action cannot be undone.`,
+      description: `Are you sure you want to delete "${
+        pendingDeleteItem?.name ?? ""
+      }"? This action cannot be undone.`,
       confirmText: "Yes, Delete",
     },
   };
@@ -618,85 +655,97 @@ export function MenuManagement() {
 
   return (
     <div className="space-y-5">
-      {/* Top Header Buttons */}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {/* Manage Categories Button */}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setCategoryDialogOpen(true)}
-          className="border-orange-200 bg-white text-orange-900 shadow-xs hover:bg-orange-50 hover:text-orange-950 font-medium"
-        >
-          <Tags className="mr-2 h-4 w-4 text-[#FF7A00]" />
-          Manage Categories ({categories.length})
-        </Button>
+      {/* Page Header */}
+      <PageHeader
+        title="Menu Management"
+        description="Add, update, categorize, and control counter availability for all restaurant dishes."
+        icon={<UtensilsCrossed size={19} />}
+        className="pb-4"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCategoryDialogOpen(true)}
+              className="h-9 gap-1.5 font-semibold"
+            >
+              <Tags size={15} className="text-[#A11D20] dark:text-red-400" />
+              <span>Manage Categories ({categories.length})</span>
+            </Button>
 
-        {/* Reset Menu Button */}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setResetMenuModalOpen(true)}
-          className="border-gray-200 bg-white text-gray-700 shadow-xs hover:bg-gray-50 hover:text-gray-900"
-          title="Restore original sample menu items"
-        >
-          <RotateCcw className="mr-1.5 h-3.5 w-3.5 text-gray-500" />
-          Reset Menu
-        </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResetMenuModalOpen(true)}
+              title="Restore original default menu items"
+              className="h-9 gap-1.5 font-medium"
+            >
+              <RotateCcw size={14} />
+              <span>Reset Menu</span>
+            </Button>
 
-        {/* Add Food Item Button */}
-        <Button
-          type="button"
-          onClick={openAddDialog}
-          className="bg-[#FF7A00] font-semibold text-white shadow-xs hover:bg-[#E66E00]"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Food Item
-        </Button>
-      </div>
+            <Button
+              type="button"
+              onClick={openAddDialog}
+              className="h-9 gap-1.5 bg-[#A11D20] font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+            >
+              <Plus size={16} />
+              <span>Add Food Item</span>
+            </Button>
+          </div>
+        }
+      />
 
-      {/* Filter and Bulk Action Toolbar */}
-      <div className="space-y-4 rounded-xl border border-orange-100 bg-white p-4 shadow-xs">
+      {/* Search, Filter & Bulk Actions Toolbar */}
+      <div className="stat-card-erp space-y-3.5 p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {/* Search Field */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-
+          {/* Search Input */}
+          <div className="group relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#A11D20] dark:group-focus-within:text-red-400" />
             <Input
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search food items..."
               aria-label="Search food items"
-              className="border-orange-200 bg-white text-gray-900 placeholder:text-gray-400 pl-9 pr-9 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00]"
+              className="h-9.5 bg-white pl-9 pr-9 focus-visible:border-[#A11D20] focus-visible:ring-3 focus-visible:ring-[#A11D20]/15 dark:bg-[#141619]"
             />
-
             {searchTerm && (
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                title="Clear search"
+                onClick={() => {
+                  setSearchTerm("");
+                  setCurrentPage(1);
+                }}
+                className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] dark:hover:bg-[#252A30] dark:hover:text-slate-200"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          {/* Category Filter Dropdown */}
+          {/* Category Filter */}
           <Select
-            value={categoryFilter}
-            onValueChange={(value) =>
-              setCategoryFilter(value as CategoryFilter)
-            }
+            value={effectiveCategoryFilter}
+            onValueChange={(value) => {
+              setCategoryFilter(value as CategoryFilter);
+              setCurrentPage(1);
+            }}
           >
             <SelectTrigger
               aria-label="Filter by category"
-              className="border-orange-200 bg-white text-gray-800 focus:ring-[#FF7A00]"
+              className="h-9.5 w-full"
             >
               <SelectValue placeholder="Filter by category" />
             </SelectTrigger>
-
-            <SelectContent className="border-orange-100 bg-white">
-              <SelectItem value="All">All Categories ({menuItems.length})</SelectItem>
+            <SelectContent>
+              <SelectItem value="All">
+                All Categories ({menuItems.length})
+              </SelectItem>
               {categories.map((category) => (
                 <SelectItem key={category} value={category}>
                   {category} ({categoryItemCounts[category] || 0})
@@ -705,50 +754,49 @@ export function MenuManagement() {
             </SelectContent>
           </Select>
 
-          {/* Availability Filter Dropdown */}
+          {/* Availability Filter */}
           <Select
             value={availabilityFilter}
-            onValueChange={(value) =>
-              setAvailabilityFilter(value as AvailabilityFilter)
-            }
+            onValueChange={(value) => {
+              setAvailabilityFilter(value as AvailabilityFilter);
+              setCurrentPage(1);
+            }}
           >
             <SelectTrigger
               aria-label="Filter by availability"
-              className="border-orange-200 bg-white text-gray-800 focus:ring-[#FF7A00]"
+              className="h-9.5 w-full"
             >
               <SelectValue placeholder="Filter by availability" />
             </SelectTrigger>
-
-            <SelectContent className="border-orange-100 bg-white">
+            <SelectContent>
               <SelectItem value="All">All Availability</SelectItem>
               <SelectItem value="Available">Available</SelectItem>
-              <SelectItem value="Unavailable">Not Available</SelectItem>
+              <SelectItem value="Unavailable">Unavailable</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
-        {/* Toolbar Footer: Showing Count & Bulk "Remove All" Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-orange-100 pt-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+        {/* Toolbar Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-[#343A40]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
             <span>
               Showing{" "}
-              <span className="font-semibold text-[#FF7A00]">
+              <span className="font-bold text-[#A11D20] dark:text-red-400 financial-value">
                 {filteredItems.length}
               </span>{" "}
               of{" "}
-              <span className="font-medium text-gray-900">
+              <span className="font-semibold text-slate-900 dark:text-white financial-value">
                 {menuItems.length}
               </span>{" "}
               food items
             </span>
 
-            {categoryFilter !== "All" && (
-              <Badge
-                variant="outline"
-                className="border-orange-200 bg-orange-50 text-orange-900 font-medium"
-              >
-                Category: {categoryFilter}
-              </Badge>
+            {effectiveCategoryFilter !== "All" && (
+              <Badge variant="brand">Category: {effectiveCategoryFilter}</Badge>
+            )}
+
+            {availabilityFilter !== "All" && (
+              <Badge variant="brand">Status: {availabilityFilter}</Badge>
             )}
 
             {hasActiveFilters && (
@@ -757,52 +805,52 @@ export function MenuManagement() {
                 variant="ghost"
                 size="sm"
                 onClick={clearFilters}
-                className="h-7 text-xs text-[#FF7A00] hover:bg-orange-50 hover:text-[#E66E00]"
+                className="h-7 gap-1 px-2 text-xs font-semibold text-[#A11D20] hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
               >
-                <X className="mr-1 h-3.5 w-3.5" />
+                <RotateCcw className="h-3 w-3" />
                 Clear Filters
               </Button>
             )}
           </div>
 
-          {/* Remove All Action Buttons */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* If a category is selected: Option to remove all items in this category */}
-            {categoryFilter !== "All" ? (
+            {effectiveCategoryFilter !== "All" ? (
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleTriggerRemoveAll(categoryFilter)}
-                  disabled={!categoryItemCounts[categoryFilter]}
-                  className="border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800"
+                  onClick={() =>
+                    handleTriggerRemoveAll(effectiveCategoryFilter)
+                  }
+                  disabled={!categoryItemCounts[effectiveCategoryFilter]}
+                  className="h-8 gap-1.5 border-red-200 bg-red-50/70 text-xs font-semibold text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-600 dark:hover:text-white"
                 >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                  Remove All in &quot;{categoryFilter}&quot; ({categoryItemCounts[categoryFilter] || 0})
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove All in &quot;{effectiveCategoryFilter}&quot; (
+                  {categoryItemCounts[effectiveCategoryFilter] || 0})
                 </Button>
 
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => promptDeleteCategory(categoryFilter)}
-                  className="text-xs text-gray-500 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => promptDeleteCategory(effectiveCategoryFilter)}
+                  className="h-8 text-xs font-medium text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 >
                   Delete Category
                 </Button>
               </div>
             ) : (
-              /* If "All" is selected: Option to remove all items in menu */
               menuItems.length > 0 && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => handleTriggerRemoveAll("all")}
-                  className="border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800"
+                  className="h-8 gap-1.5 border-red-200 bg-red-50/70 text-xs font-semibold text-red-700 hover:border-red-600 hover:bg-red-600 hover:text-white dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-600 dark:hover:text-white"
                 >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" />
                   Remove All Food Items ({menuItems.length})
                 </Button>
               )
@@ -812,87 +860,76 @@ export function MenuManagement() {
       </div>
 
       {/* Food Items Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        <table className="w-full min-w-[700px] text-sm">
-          <thead className="border-b border-slate-200/80 bg-slate-50/70 dark:border-zinc-800 dark:bg-zinc-850/60">
-            <tr>
-              <th className="px-5 py-4 text-left font-semibold text-slate-900 dark:text-white">
-                <button
-                  type="button"
-                  onClick={() => handleSort("name")}
-                  className="inline-flex items-center gap-2 hover:text-[#FF7A00] transition-colors"
-                >
-                  Food Name
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                </button>
-              </th>
-
-              <th className="px-5 py-4 text-left font-semibold text-slate-900 dark:text-white">
-                <button
-                  type="button"
-                  onClick={() => handleSort("category")}
-                  className="inline-flex items-center gap-2 hover:text-[#FF7A00] transition-colors"
-                >
-                  Category
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                </button>
-              </th>
-
-              <th className="px-5 py-4 text-left font-semibold text-slate-900 dark:text-white">
-                <button
-                  type="button"
-                  onClick={() => handleSort("price")}
-                  className="inline-flex items-center gap-2 hover:text-[#FF7A00] transition-colors"
-                >
-                  Price
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                </button>
-              </th>
-
-              <th className="px-5 py-4 text-left font-semibold text-slate-900 dark:text-white">
-                <button
-                  type="button"
-                  onClick={() => handleSort("available")}
-                  className="inline-flex items-center gap-2 hover:text-[#FF7A00] transition-colors"
-                >
-                  Availability
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                </button>
-              </th>
-
-              <th className="px-5 py-4 text-left font-semibold text-slate-900 dark:text-white">
-                Actions
-              </th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-            {filteredItems.length === 0 ? (
+      <DataTableContainer>
+        <TableScrollWrapper>
+          <ErpTable className="min-w-[760px] [&_th]:px-4 [&_th]:py-3 [&_td]:px-4 [&_td]:py-3">
+            <thead>
               <tr>
-                <td colSpan={5} className="px-5 py-12 text-center">
-                  <div className="flex flex-col items-center gap-2">
-                    <Search className="h-8 w-8 text-gray-300" />
+                <th className="w-[68px]">Photo</th>
+                <th>
+                  <TableSortHeader
+                    label="Food Name"
+                    active={sortField === "name"}
+                    direction={sortAscending ? "asc" : "desc"}
+                    onClick={() => handleSort("name")}
+                  />
+                </th>
+                <th>
+                  <TableSortHeader
+                    label="Category"
+                    active={sortField === "category"}
+                    direction={sortAscending ? "asc" : "desc"}
+                    onClick={() => handleSort("category")}
+                  />
+                </th>
+                <th className="text-right">
+                  <TableSortHeader
+                    label="Price"
+                    align="right"
+                    active={sortField === "price"}
+                    direction={sortAscending ? "asc" : "desc"}
+                    onClick={() => handleSort("price")}
+                  />
+                </th>
+                <th className="text-center">
+                  <TableSortHeader
+                    label="Availability"
+                    align="center"
+                    active={sortField === "available"}
+                    direction={sortAscending ? "asc" : "desc"}
+                    onClick={() => handleSort("available")}
+                  />
+                </th>
+                <th className="text-center">Actions</th>
+              </tr>
+            </thead>
 
-                    <p className="font-medium text-gray-900">
-                      No food items found
-                    </p>
-
-                    <p className="text-sm text-gray-500">
-                      {menuItems.length === 0
-                        ? "Your menu is currently empty. Add your first dish or restore defaults!"
-                        : "Try changing your search keywords or category filters."}
-                    </p>
-
-                    <div className="mt-2 flex items-center gap-2">
+            <tbody>
+              {filteredItems.length === 0 ? (
+                <TableEmptyState
+                  colSpan={6}
+                  icon={<Search size={22} />}
+                  title={
+                    menuItems.length === 0
+                      ? "Your menu is empty"
+                      : "No matching dishes found"
+                  }
+                  description={
+                    menuItems.length === 0
+                      ? "Add your first restaurant dish or restore the default menu catalog."
+                      : "Try adjusting your search keywords, category, or availability filter."
+                  }
+                  action={
+                    <div className="flex flex-wrap items-center justify-center gap-2">
                       {menuItems.length === 0 ? (
                         <>
                           <Button
                             type="button"
                             size="sm"
                             onClick={openAddDialog}
-                            className="bg-[#FF7A00] text-white hover:bg-[#E66E00] font-semibold"
+                            className="gap-1.5 bg-[#A11D20] text-white hover:bg-[#7A1216]"
                           >
-                            <Plus className="mr-1.5 h-4 w-4" />
+                            <Plus size={14} />
                             Add Food Item
                           </Button>
                           <Button
@@ -900,9 +937,9 @@ export function MenuManagement() {
                             variant="outline"
                             size="sm"
                             onClick={() => setResetMenuModalOpen(true)}
-                            className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                            className="gap-1.5"
                           >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                            <RotateCcw size={13} />
                             Restore Default Dishes
                           </Button>
                         </>
@@ -913,236 +950,231 @@ export function MenuManagement() {
                             variant="outline"
                             size="sm"
                             onClick={clearFilters}
-                            className="border-orange-200 text-[#FF7A00] hover:bg-orange-50 font-medium"
+                            className="gap-1.5 border-red-200 text-[#A11D20] hover:bg-red-50 dark:border-red-900/50 dark:text-red-400"
                           >
+                            <RotateCcw size={13} />
                             Clear Filters
                           </Button>
                         )
                       )}
                     </div>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              paginatedItems.map((item) => (
-                <tr
-                  key={item.id}
-                  className="transition-colors hover:bg-slate-50/60 dark:hover:bg-zinc-850/50"
-                >
-                  <td className="px-5 py-4 font-bold text-slate-900 dark:text-white">
-                    {item.name}
-                  </td>
+                  }
+                />
+              ) : (
+                paginatedItems.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="even:bg-slate-50/40 dark:even:bg-white/[0.015]"
+                  >
+                    <td className="w-[68px]">
+                      <FoodImage
+                        src={resolveFoodImageUrl(item)}
+                        alt={item.name}
+                        variant="table"
+                        muted={!item.available}
+                        className="h-10 w-12 rounded-lg border border-slate-200/80 dark:border-[#343A40]"
+                      />
+                    </td>
 
-                  <td className="px-5 py-4">
-                    <Badge
-                      variant="secondary"
-                      className="border-slate-200 bg-slate-100 font-medium text-slate-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                    >
-                      {item.category}
-                    </Badge>
-                  </td>
-
-                  <td className="px-5 py-4 font-extrabold text-slate-900 dark:text-white">
-                    ₹{item.price.toFixed(2)}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleAvailability(item)}
-                      aria-label={`Change availability for ${item.name}`}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    <td
+                      className={
                         item.available
-                          ? "border border-orange-200 bg-orange-50 text-[#FF7A00] hover:bg-orange-100"
-                          : "border border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100"
-                      }`}
+                          ? "font-semibold text-slate-900 dark:text-white"
+                          : "font-medium text-slate-500 dark:text-slate-400"
+                      }
                     >
-                      {item.available ? "Available" : "Not Available"}
-                    </button>
-                  </td>
+                      {item.name}
+                    </td>
 
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-2">
-                      <Button
+                    <td>
+                      <span className="inline-flex h-6 items-center rounded-md border border-slate-200 bg-slate-100 px-2.5 text-xs font-medium text-slate-700 dark:border-[#343A40] dark:bg-[#252A30] dark:text-slate-200">
+                        {item.category}
+                      </span>
+                    </td>
+
+                    <td className="text-right font-bold text-slate-900 dark:text-white financial-value whitespace-nowrap">
+                      ₹{item.price.toFixed(2)}
+                    </td>
+
+                    <td className="text-center whitespace-nowrap">
+                      <button
                         type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`Edit ${item.name}`}
-                        onClick={() => openEditDialog(item)}
-                        className="border-gray-200 bg-white text-gray-600 hover:border-orange-300 hover:bg-orange-50 hover:text-[#FF7A00]"
+                        onClick={() => handleToggleAvailability(item)}
+                        aria-label={`Change availability for ${item.name}`}
+                        title="Click to toggle availability"
+                        className="cursor-pointer rounded-full transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1"
                       >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                        <StatusBadge
+                          status={item.available ? "Available" : "Unavailable"}
+                          className="min-w-[98px] justify-center"
+                        />
+                      </button>
+                    </td>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`Delete ${item.name}`}
-                        onClick={() => handleDelete(item)}
-                        className="border-gray-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+                    <td className="text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${item.name}`}
+                          title="Edit Food Item"
+                          onClick={() => openEditDialog(item)}
+                          className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:hover:border-red-500/45 dark:hover:bg-red-950/35 dark:hover:text-red-400"
+                        >
+                          <Pencil size={14} />
+                        </button>
 
-        {/* Pagination Controls Bar */}
+                        <button
+                          type="button"
+                          aria-label={`Delete ${item.name}`}
+                          title="Delete Food Item"
+                          onClick={() => handleDelete(item)}
+                          className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </ErpTable>
+        </TableScrollWrapper>
+
         {filteredItems.length > 0 && (
-          <div className="flex flex-col gap-3 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-900/60">
-            {/* Left: Summary & Rows per page */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-zinc-400">
-              <span>
-                Showing <strong className="font-bold text-slate-900 dark:text-white">{startIndex + 1}</strong> to{" "}
-                <strong className="font-bold text-slate-900 dark:text-white">{endIndex}</strong> of{" "}
-                <strong className="font-bold text-slate-900 dark:text-white">{filteredItems.length}</strong> items
-              </span>
-
-              <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3 dark:border-zinc-700">
-                <span className="text-slate-500 dark:text-zinc-400">Rows per page:</span>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(val) => setPageSize(Number(val))}
-                >
-                  <SelectTrigger className="h-7 w-[68px] border-slate-200 bg-white text-xs font-bold text-slate-900 focus:ring-[#FF7A00] dark:border-zinc-700 dark:bg-zinc-800 dark:text-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="border-orange-100 bg-white">
-                    <SelectItem value="5">5</SelectItem>
-                    <SelectItem value="10">10</SelectItem>
-                    <SelectItem value="20">20</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                    <SelectItem value="100">100</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Right: Page navigation buttons */}
-            <div className="flex items-center gap-1 self-center sm:self-auto">
-              {/* First Page */}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(1)}
-                className="size-8 border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FF7A00] disabled:opacity-40"
-                title="First Page"
-                aria-label="First page"
-              >
-                <ChevronsLeft size={15} />
-              </Button>
-
-              {/* Previous Page */}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="size-8 border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FF7A00] disabled:opacity-40"
-                title="Previous Page"
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={15} />
-              </Button>
-
-              {/* Page Number Buttons */}
-              <div className="hidden items-center gap-1 sm:flex">
-                {getPageNumbers().map((p, idx) =>
-                  p === "..." ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="px-1 text-xs text-gray-400 select-none"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <Button
-                      key={`page-${p}`}
-                      type="button"
-                      variant={currentPage === p ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setCurrentPage(Number(p))}
-                      className={`size-8 p-0 text-xs font-bold ${
-                        currentPage === p
-                          ? "bg-[#FF7A00] text-white hover:bg-[#E66E00] shadow-xs"
-                          : "border-gray-200 bg-white text-gray-700 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FF7A00]"
-                      }`}
-                    >
-                      {p}
-                    </Button>
-                  )
-                )}
-              </div>
-
-              {/* Mobile Page indicator */}
-              <span className="px-2 text-xs font-bold text-gray-800 sm:hidden">
-                Page {currentPage} of {totalPages}
-              </span>
-
-              {/* Next Page */}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="size-8 border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FF7A00] disabled:opacity-40"
-                title="Next Page"
-                aria-label="Next page"
-              >
-                <ChevronRight size={15} />
-              </Button>
-
-              {/* Last Page */}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(totalPages)}
-                className="size-8 border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50 hover:text-[#FF7A00] disabled:opacity-40"
-                title="Last Page"
-                aria-label="Last page"
-              >
-                <ChevronsRight size={15} />
-              </Button>
-            </div>
-          </div>
+          <TablePagination
+            currentPage={safeCurrentPage}
+            totalPages={totalPages}
+            totalItems={filteredItems.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="food items"
+          />
         )}
-      </div>
+      </DataTableContainer>
 
       {/* Add / Edit Food Item Dialog */}
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={handleDialogOpenChange}
-      >
-        <DialogContent className="sm:max-w-[480px] border-[#FFEDD5] bg-white text-gray-900">
-          <DialogHeader>
-            <DialogTitle className="text-gray-900">
+      <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[500px]">
+          <DialogHeader className="border-b border-slate-200 pb-3 dark:border-[#343A40]">
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
               {editingItem ? "Edit Food Item" : "Add Food Item"}
             </DialogTitle>
-
-            <DialogDescription className="text-gray-500">
-              Enter the food name, price, category, and availability.
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              Enter the food name, dish photo, price, category, and counter
+              availability.
             </DialogDescription>
           </DialogHeader>
 
           <form
             onSubmit={handleSubmit(onSubmit, onInvalid)}
-            className="space-y-4"
+            className="space-y-4 pt-1"
             noValidate
           >
-            {/* Dish Name */}
+            {/* Dish Image (Optional) */}
+            <div className="space-y-2 rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 dark:border-[#343A40] dark:bg-[#191C20]">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <ImagePlus
+                    size={14}
+                    className="text-[#A11D20] dark:text-red-400"
+                  />
+                  <span>Food Image (Optional)</span>
+                </Label>
+                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                  PNG, JPG, WEBP · Max 2 MB
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <FoodImage
+                  src={watchedImageUrl || undefined}
+                  alt={editingItem?.name || "Food preview"}
+                  variant="preview"
+                  className="h-20 w-24 rounded-xl border border-slate-200 dark:border-[#343A40]"
+                />
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label="Upload dish image file"
+                    className="hidden"
+                    onChange={handleImageFileChange}
+                  />
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isProcessingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
+                    >
+                      <Upload size={13} />
+                      <span>
+                        {isProcessingImage
+                          ? "Processing..."
+                          : watchedImageUrl
+                          ? "Replace Photo"
+                          : "Upload Photo"}
+                      </span>
+                    </Button>
+
+                    {watchedImageUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRemoveImage}
+                        className="h-8 gap-1 px-2 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <X size={13} />
+                        <span>Remove</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  <Input
+                    id="food-image-url"
+                    type="url"
+                    value={isUploadedDataUrl ? "" : watchedImageUrl}
+                    onChange={(event) => {
+                      setImageUploadError("");
+                      setValue("imageUrl", event.target.value, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      });
+                    }}
+                    placeholder={
+                      isUploadedDataUrl
+                        ? "Uploaded photo active — paste URL to replace"
+                        : "Or paste image URL (https://... or /images/menu/...)"
+                    }
+                    aria-label="Food image URL"
+                    className="h-8.5 bg-white text-xs dark:bg-[#141619]"
+                  />
+                </div>
+              </div>
+
+              {(imageUploadError || errors.imageUrl) && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {imageUploadError || errors.imageUrl?.message}
+                </p>
+              )}
+            </div>
+            {/* Food Name */}
             <div className="space-y-1.5">
-              <Label htmlFor="food-name" className="text-gray-700 font-semibold text-xs flex items-center gap-1">
+              <Label
+                htmlFor="food-name"
+                className="flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 <span>Food Name</span>
                 <span className="text-red-500 font-bold">*</span>
               </Label>
@@ -1151,23 +1183,26 @@ export function MenuManagement() {
                 id="food-name"
                 placeholder="e.g. Masala Dosa"
                 {...register("name")}
-                className={`bg-white text-gray-900 placeholder:text-gray-400 ${
+                className={
                   errors.name
-                    ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500"
-                    : "border-gray-200 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00]"
-                }`}
+                    ? "border-red-500 focus-visible:ring-red-500/20"
+                    : ""
+                }
               />
 
               {errors.name && (
-                <p className="text-xs font-medium text-red-600 animate-in fade-in-50">
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
                   {errors.name.message}
                 </p>
               )}
             </div>
 
-            {/* Dish Price */}
+            {/* Price */}
             <div className="space-y-1.5">
-              <Label htmlFor="food-price" className="text-gray-700 font-semibold text-xs flex items-center gap-1">
+              <Label
+                htmlFor="food-price"
+                className="flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+              >
                 <span>Price (₹)</span>
                 <span className="text-red-500 font-bold">*</span>
               </Label>
@@ -1177,27 +1212,28 @@ export function MenuManagement() {
                 type="number"
                 step="any"
                 {...register("price", { valueAsNumber: true })}
-                className={`bg-white text-gray-900 placeholder:text-gray-400 ${
+                className={
                   errors.price
-                    ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500"
-                    : "border-gray-200 focus-visible:border-[#FF7A00] focus-visible:ring-1 focus-visible:ring-[#FF7A00]"
-                }`}
+                    ? "border-red-500 focus-visible:ring-red-500/20"
+                    : "financial-value"
+                }
               />
 
               {errors.price && (
-                <p className="text-xs font-medium text-red-600 animate-in fade-in-50">
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
                   {errors.price.message}
                 </p>
               )}
             </div>
 
-            {/* Category selection - works smoothly with or without existing categories */}
+            {/* Category */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-gray-700 font-semibold text-xs flex items-center gap-1">
+                <Label className="flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <span>Category</span>
                   <span className="text-red-500 font-bold">*</span>
                 </Label>
+
                 {categories.length > 0 && !isInlineCategoryActive && (
                   <button
                     type="button"
@@ -1205,7 +1241,7 @@ export function MenuManagement() {
                       setIsInlineCategoryActive(true);
                       setInlineCategoryInput("");
                     }}
-                    className="text-xs font-semibold text-[#FF7A00] hover:text-[#E66E00] hover:underline"
+                    className="cursor-pointer text-xs font-semibold text-[#991B1B] hover:underline dark:text-red-400"
                   >
                     + Add New Category
                   </button>
@@ -1213,9 +1249,8 @@ export function MenuManagement() {
               </div>
 
               {categories.length === 0 ? (
-                /* When 0 categories exist: allow direct entry so dishes can be made */
-                <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
-                  <p className="text-xs font-semibold text-amber-800 flex items-center gap-1">
+                <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/50 dark:bg-amber-950/35">
+                  <p className="flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
                     <span>Category Name (no categories exist yet)</span>
                     <span className="text-red-500 font-bold">*</span>
                   </p>
@@ -1223,19 +1258,21 @@ export function MenuManagement() {
                     value={inlineCategoryInput || selectedCategory}
                     onChange={(e) => {
                       setInlineCategoryInput(e.target.value);
-                      setValue("category", e.target.value, { shouldValidate: true });
+                      setValue("category", e.target.value, {
+                        shouldValidate: true,
+                      });
                     }}
                     placeholder="e.g. Starters, Tiffin, Beverages"
-                    className="h-9 border-amber-300 bg-white text-sm text-gray-900"
+                    className="h-9 text-sm"
                   />
-                  <p className="text-[11px] text-amber-700">
-                    This category will be automatically created and saved for this dish.
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                    This category will be automatically created and saved for
+                    this dish.
                   </p>
                 </div>
               ) : isInlineCategoryActive ? (
-                /* When user clicks "+ Add New Category" */
-                <div className="space-y-1.5 rounded-lg border border-orange-200 bg-orange-50/50 p-2.5">
-                  <p className="text-xs font-medium text-gray-700 flex items-center gap-1">
+                <div className="space-y-1.5 rounded-xl border border-red-200 bg-red-50/50 p-3 dark:border-red-900/50 dark:bg-red-950/30">
+                  <p className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200">
                     <span>Create a new category:</span>
                     <span className="text-red-500 font-bold">*</span>
                   </p>
@@ -1244,10 +1281,12 @@ export function MenuManagement() {
                       value={inlineCategoryInput}
                       onChange={(e) => {
                         setInlineCategoryInput(e.target.value);
-                        setValue("category", e.target.value, { shouldValidate: true });
+                        setValue("category", e.target.value, {
+                          shouldValidate: true,
+                        });
                       }}
                       placeholder="e.g. Desserts"
-                      className="h-8 border-orange-300 bg-white text-xs text-gray-900"
+                      className="h-8 text-xs"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -1259,7 +1298,7 @@ export function MenuManagement() {
                       type="button"
                       size="sm"
                       onClick={handleInlineAddCategory}
-                      className="h-8 bg-[#FF7A00] px-3 text-xs font-semibold text-white hover:bg-[#E66E00]"
+                      className="h-8 px-3 text-xs font-semibold"
                     >
                       Save
                     </Button>
@@ -1272,14 +1311,13 @@ export function MenuManagement() {
                         setInlineCategoryInput("");
                         setValue("category", categories[0] || "");
                       }}
-                      className="h-8 px-2 text-xs text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                      className="h-8 px-2 text-xs"
                     >
                       Cancel
                     </Button>
                   </div>
                 </div>
               ) : (
-                /* Normal dropdown when categories exist */
                 <Select
                   value={selectedCategory}
                   onValueChange={(value) =>
@@ -1288,11 +1326,11 @@ export function MenuManagement() {
                     })
                   }
                 >
-                  <SelectTrigger className="border-gray-200 bg-white text-gray-900">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
 
-                  <SelectContent className="border-gray-200 bg-white">
+                  <SelectContent>
                     {categories.map((category) => (
                       <SelectItem key={category} value={category}>
                         {category}
@@ -1303,7 +1341,7 @@ export function MenuManagement() {
               )}
 
               {errors.category && (
-                <p className="text-xs font-medium text-red-600 animate-in fade-in-50">
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
                   {errors.category.message}
                 </p>
               )}
@@ -1311,7 +1349,7 @@ export function MenuManagement() {
 
             {/* Availability */}
             <div className="space-y-1.5">
-              <Label className="text-gray-700 font-semibold text-xs flex items-center gap-1">
+              <Label className="flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <span>Availability</span>
                 <span className="text-red-500 font-bold">*</span>
               </Label>
@@ -1319,38 +1357,31 @@ export function MenuManagement() {
               <Select
                 value={selectedAvailability}
                 onValueChange={(value) =>
-                  setValue(
-                    "available",
-                    value as "true" | "false",
-                    { shouldValidate: true },
-                  )
+                  setValue("available", value as "true" | "false", {
+                    shouldValidate: true,
+                  })
                 }
               >
-                <SelectTrigger className="border-gray-200 bg-white text-gray-900">
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose availability" />
                 </SelectTrigger>
 
-                <SelectContent className="border-gray-200 bg-white">
+                <SelectContent>
                   <SelectItem value="true">Available</SelectItem>
-                  <SelectItem value="false">Not Available</SelectItem>
+                  <SelectItem value="false">Unavailable</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            <DialogFooter className="gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={closeDialog}
-                className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-              >
+            <DialogFooter className="border-t border-slate-200 pt-3 dark:border-[#343A40]">
+              <Button type="button" variant="outline" onClick={closeDialog}>
                 Cancel
               </Button>
 
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="bg-[#FF7A00] font-semibold text-white hover:bg-[#E66E00]"
+                className="font-semibold"
               >
                 {editingItem ? "Save Changes" : "Add Food Item"}
               </Button>
@@ -1360,28 +1391,26 @@ export function MenuManagement() {
       </Dialog>
 
       {/* Manage Categories Modal */}
-      <Dialog
-        open={categoryDialogOpen}
-        onOpenChange={setCategoryDialogOpen}
-      >
-        <DialogContent className="sm:max-w-[500px] border-[#FFEDD5] bg-white text-gray-900">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-gray-900">
-              <Tags className="h-5 w-5 text-[#FF7A00]" />
-              Manage Categories
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader className="border-b border-slate-200 pb-3 dark:border-[#343A40]">
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+              <Tags
+                size={18}
+                className="text-[#991B1B] dark:text-red-400"
+              />
+              <span>Manage Categories</span>
             </DialogTitle>
-            <DialogDescription className="text-gray-500">
-              Add new food categories, delete unwanted ones, or clear all categories.
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              Add new food categories, remove unused ones, or clear all
+              categories.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
+          <div className="space-y-4 py-1">
             {/* Add Category Form */}
-            <form
-              onSubmit={handleAddCategorySubmit}
-              className="space-y-1.5"
-            >
-              <Label className="text-xs font-semibold text-gray-700 flex items-center gap-1">
+            <form onSubmit={handleAddCategorySubmit} className="space-y-1.5">
+              <Label className="flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <span>New Category Name</span>
                 <span className="text-red-500 font-bold">*</span>
               </Label>
@@ -1393,31 +1422,28 @@ export function MenuManagement() {
                     if (categoryError) setCategoryError("");
                   }}
                   placeholder="New category name (e.g. Chinese, Desserts)..."
-                  className={`bg-white text-gray-900 placeholder:text-gray-400 ${
+                  className={
                     categoryError
-                      ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500"
-                      : "border-gray-200 focus-visible:border-[#FF7A00] focus-visible:ring-[#FF7A00]"
-                  }`}
+                      ? "border-red-500 focus-visible:ring-red-500/20"
+                      : ""
+                  }
                 />
-                <Button
-                  type="submit"
-                  className="bg-[#FF7A00] font-semibold text-white hover:bg-[#E66E00] shrink-0"
-                >
-                  <Plus className="mr-1 h-4 w-4" />
-                  Add Category
+                <Button type="submit" className="shrink-0 gap-1 font-semibold">
+                  <Plus size={15} />
+                  <span>Add</span>
                 </Button>
               </div>
               {categoryError && (
-                <p className="text-xs font-medium text-red-600 animate-in fade-in-50">
+                <p className="text-xs font-medium text-red-600 dark:text-red-400">
                   {categoryError}
                 </p>
               )}
             </form>
 
             {/* Categories List */}
-            <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+            <div className="erp-scroll max-h-[300px] space-y-2 overflow-y-auto pr-1">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Existing Categories ({categories.length})
                 </p>
 
@@ -1430,20 +1456,23 @@ export function MenuManagement() {
                       setDeleteItemsOnClearCategories(false);
                       setClearAllCategoriesModalOpen(true);
                     }}
-                    className="h-6 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    className="h-6 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
                   >
                     <Trash2 className="mr-1 h-3 w-3" />
-                    Clear All Categories
+                    Clear All
                   </Button>
                 )}
               </div>
 
               {categories.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-gray-200 p-6 text-center">
-                  <Tags className="mx-auto h-7 w-7 text-gray-400" />
-                  <p className="mt-2 text-sm font-medium text-gray-900">No categories found</p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    Add your first category above, or restore the default categories.
+                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center dark:border-[#343A40]">
+                  <Tags className="mx-auto h-7 w-7 text-slate-400" />
+                  <p className="mt-2 text-sm font-medium text-slate-900 dark:text-white">
+                    No categories found
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Add your first category above, or restore the default
+                    categories.
                   </p>
                   <Button
                     type="button"
@@ -1453,47 +1482,40 @@ export function MenuManagement() {
                       resetMenuToDefault();
                       toast.success("Default categories restored.");
                     }}
-                    className="mt-3 text-xs border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    className="mt-3 gap-1.5 text-xs"
                   >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    <RotateCcw size={13} />
                     Restore Default Categories
                   </Button>
                 </div>
               ) : (
-                <div className="divide-y divide-gray-100 rounded-lg border border-gray-200">
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-[#343A40] dark:border-[#343A40]">
                   {categories.map((cat) => {
                     const count = categoryItemCounts[cat] || 0;
 
                     return (
                       <div
                         key={cat}
-                        className="flex items-center justify-between p-3 hover:bg-gray-50/50"
+                        className="flex items-center justify-between p-3 hover:bg-slate-50/70 dark:hover:bg-[#252A30]/60"
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="font-medium text-gray-900">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
                             {cat}
                           </span>
-                          <Badge
-                            variant="secondary"
-                            className="bg-orange-50 text-orange-900 border border-orange-100 text-xs font-normal"
-                          >
+                          <Badge variant="brand">
                             {count} {count === 1 ? "dish" : "dishes"}
                           </Badge>
                         </div>
 
-                        <div className="flex items-center gap-1">
-                          {/* Trash button is enabled for ALL categories, including the last one */}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => promptDeleteCategory(cat)}
-                            className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-                            title={`Delete category "${cat}"`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => promptDeleteCategory(cat)}
+                          className="table-action-btn hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          title={`Delete category "${cat}"`}
+                          aria-label={`Delete category "${cat}"`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     );
                   })}
@@ -1502,12 +1524,11 @@ export function MenuManagement() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="border-t border-slate-200 pt-3 dark:border-[#343A40]">
             <Button
               type="button"
               variant="outline"
               onClick={() => setCategoryDialogOpen(false)}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
             >
               Done
             </Button>
@@ -1522,50 +1543,63 @@ export function MenuManagement() {
           if (!open) setCategoryToDelete(null);
         }}
       >
-        <AlertDialogContent className="border-[#FFEDD5] bg-white text-gray-900">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-gray-900">
-              <AlertTriangle className="h-5 w-5 text-red-500" />
+            <AlertDialogTitle className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
               Delete Category &quot;{categoryToDelete}&quot;?
             </AlertDialogTitle>
 
             <AlertDialogDescription asChild>
-              <div className="space-y-3 pt-1 text-sm text-gray-600">
+              <div className="space-y-3 pt-1 text-sm text-slate-600 dark:text-slate-300">
                 <p>
                   Are you sure you want to delete the category{" "}
-                  <strong className="text-gray-900">{categoryToDelete}</strong>?
+                  <strong className="text-slate-900 dark:text-white">
+                    {categoryToDelete}
+                  </strong>
+                  ?
                 </p>
 
                 {categories.length === 1 && (
-                  <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs font-medium text-amber-800">
-                    Note: This is your only remaining category. Deleting it will leave the menu with 0 categories. You can add new categories anytime or when adding a dish.
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+                    Note: This is your only remaining category. Deleting it will
+                    leave the menu with 0 categories.
                   </p>
                 )}
 
-                {categoryToDelete && (categoryItemCounts[categoryToDelete] || 0) > 0 ? (
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-3 text-red-900 text-xs space-y-2">
+                {categoryToDelete &&
+                (categoryItemCounts[categoryToDelete] || 0) > 0 ? (
+                  <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
                     <p className="font-semibold">
-                      This category currently has {categoryItemCounts[categoryToDelete]} food item
-                      {categoryItemCounts[categoryToDelete] !== 1 ? "s" : ""}.
+                      This category currently has{" "}
+                      {categoryItemCounts[categoryToDelete]} food{" "}
+                      {categoryItemCounts[categoryToDelete] === 1
+                        ? "item"
+                        : "items"}
+                      .
                     </p>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-red-600">
+                    <label className="flex cursor-pointer items-center gap-2 font-medium text-red-700 dark:text-red-300">
                       <input
                         type="checkbox"
                         checked={deleteCategoryWithItems}
-                        onChange={(e) => setDeleteCategoryWithItems(e.target.checked)}
-                        className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                        onChange={(e) =>
+                          setDeleteCategoryWithItems(e.target.checked)
+                        }
+                        className="rounded border-slate-300 text-red-600 focus:ring-red-500"
                       />
-                      Also delete all {categoryItemCounts[categoryToDelete]} dishes belonging to this category
+                      Also delete all {categoryItemCounts[categoryToDelete]}{" "}
+                      dishes belonging to this category
                     </label>
                     {!deleteCategoryWithItems && (
-                      <p className="text-gray-500 italic">
-                        (Unchecked: dishes will be kept and marked as Uncategorized)
+                      <p className="italic text-slate-500 dark:text-slate-400">
+                        (Unchecked: dishes will be kept and marked as
+                        Uncategorized)
                       </p>
                     )}
                   </div>
                 ) : (
-                  <p className="text-xs text-gray-500">
-                    This category has no food items. It can be safely deleted.
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    This category has no food items and can be safely deleted.
                   </p>
                 )}
               </div>
@@ -1573,10 +1607,7 @@ export function MenuManagement() {
           </AlertDialogHeader>
 
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => setCategoryToDelete(null)}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-            >
+            <AlertDialogCancel onClick={() => setCategoryToDelete(null)}>
               Cancel
             </AlertDialogCancel>
 
@@ -1585,7 +1616,7 @@ export function MenuManagement() {
                 e.preventDefault();
                 confirmDeleteCategory();
               }}
-              className="bg-red-600 text-white hover:bg-red-700"
+              className="bg-red-600 text-white hover:bg-red-700 font-semibold"
             >
               Delete Category
             </AlertDialogAction>
@@ -1598,36 +1629,44 @@ export function MenuManagement() {
         open={clearAllCategoriesModalOpen}
         onOpenChange={setClearAllCategoriesModalOpen}
       >
-        <AlertDialogContent className="border-[#FFEDD5] bg-white text-gray-900">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-500">
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
               <Trash2 className="h-5 w-5" />
               Delete All {categories.length} Categories?
             </AlertDialogTitle>
 
             <AlertDialogDescription asChild>
-              <div className="space-y-3 pt-1 text-sm text-gray-600">
+              <div className="space-y-3 pt-1 text-sm text-slate-600 dark:text-slate-300">
                 <p>
-                  Are you sure you want to delete all <strong className="text-red-600">{categories.length} categories</strong>?
+                  Are you sure you want to delete all{" "}
+                  <strong className="text-red-600 dark:text-red-400">
+                    {categories.length} categories
+                  </strong>
+                  ?
                 </p>
 
                 {menuItems.length > 0 && (
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-3 text-red-900 text-xs space-y-2">
+                  <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/70 p-3 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
                     <p className="font-semibold">
-                      You currently have {menuItems.length} food items in your menu.
+                      You currently have {menuItems.length} food items in your
+                      menu.
                     </p>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-red-600">
+                    <label className="flex cursor-pointer items-center gap-2 font-medium text-red-700 dark:text-red-300">
                       <input
                         type="checkbox"
                         checked={deleteItemsOnClearCategories}
-                        onChange={(e) => setDeleteItemsOnClearCategories(e.target.checked)}
-                        className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                        onChange={(e) =>
+                          setDeleteItemsOnClearCategories(e.target.checked)
+                        }
+                        className="rounded border-slate-300 text-red-600 focus:ring-red-500"
                       />
                       Also delete all {menuItems.length} food items
                     </label>
                     {!deleteItemsOnClearCategories && (
-                      <p className="text-gray-500 italic">
-                        (Unchecked: dishes will be kept and marked as Uncategorized)
+                      <p className="italic text-slate-500 dark:text-slate-400">
+                        (Unchecked: dishes will be kept and marked as
+                        Uncategorized)
                       </p>
                     )}
                   </div>
@@ -1639,7 +1678,6 @@ export function MenuManagement() {
           <AlertDialogFooter>
             <AlertDialogCancel
               onClick={() => setClearAllCategoriesModalOpen(false)}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
               Cancel
             </AlertDialogCancel>
@@ -1649,7 +1687,7 @@ export function MenuManagement() {
                 e.preventDefault();
                 confirmClearAllCategories();
               }}
-              className="bg-red-600 text-white hover:bg-red-700"
+              className="bg-red-600 text-white hover:bg-red-700 font-semibold"
             >
               Yes, Delete All Categories
             </AlertDialogAction>
@@ -1662,9 +1700,9 @@ export function MenuManagement() {
         open={removeAllModalOpen}
         onOpenChange={setRemoveAllModalOpen}
       >
-        <AlertDialogContent className="border-[#FFEDD5] bg-white text-gray-900">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-500">
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
               <Trash2 className="h-5 w-5" />
               {removeAllTarget === "all"
                 ? "Remove All Food Items?"
@@ -1672,34 +1710,36 @@ export function MenuManagement() {
             </AlertDialogTitle>
 
             <AlertDialogDescription asChild>
-              <div className="space-y-2 pt-1 text-sm text-gray-600">
+              <div className="space-y-2 pt-1 text-sm text-slate-600 dark:text-slate-300">
                 {removeAllTarget === "all" ? (
                   <>
                     <p>
-                      This will delete <strong className="text-red-600">all {menuItems.length} food items</strong> from your hotel menu.
+                      This will delete{" "}
+                      <strong className="text-red-600 dark:text-red-400">
+                        all {menuItems.length} food items
+                      </strong>{" "}
+                      from your restaurant menu.
                     </p>
-                    <p className="text-xs text-gray-500">
-                      You can easily restore the default menu anytime using the &quot;Reset Menu&quot; button.
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      You can restore the default menu anytime using &quot;Reset
+                      Menu&quot;.
                     </p>
                   </>
                 ) : (
                   <p>
                     This will delete all{" "}
-                    <strong className="text-red-600">
+                    <strong className="text-red-600 dark:text-red-400">
                       {categoryItemCounts[removeAllTarget] || 0} food items
                     </strong>{" "}
-                    belonging to the &quot;{removeAllTarget}&quot; category.
+                    belonging to &quot;{removeAllTarget}&quot;.
                   </p>
                 )}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <AlertDialogFooter className="gap-2 sm:gap-0">
-            <AlertDialogCancel
-              onClick={() => setRemoveAllModalOpen(false)}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-            >
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setRemoveAllModalOpen(false)}>
               Cancel
             </AlertDialogCancel>
 
@@ -1708,9 +1748,11 @@ export function MenuManagement() {
                 e.preventDefault();
                 confirmRemoveAll();
               }}
-              className="bg-red-600 text-white hover:bg-red-700"
+              className="bg-red-600 text-white hover:bg-red-700 font-semibold"
             >
-              {removeAllTarget === "all" ? "Yes, Remove All Items" : "Yes, Remove Items"}
+              {removeAllTarget === "all"
+                ? "Yes, Remove All Items"
+                : "Yes, Remove Items"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1721,23 +1763,22 @@ export function MenuManagement() {
         open={resetMenuModalOpen}
         onOpenChange={setResetMenuModalOpen}
       >
-        <AlertDialogContent className="border-[#FFEDD5] bg-white text-gray-900">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-gray-900">
-              <RotateCcw className="h-5 w-5 text-[#FF7A00]" />
+            <AlertDialogTitle className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <RotateCcw className="h-5 w-5 text-[#991B1B] dark:text-red-400" />
               Reset Menu to Default?
             </AlertDialogTitle>
 
-            <AlertDialogDescription className="text-gray-600">
-              This will restore the standard hotel menu dishes (Idli, Dosa, Meals, Tea, Coffee, etc.) and reset default categories. Any custom dishes you added will be replaced.
+            <AlertDialogDescription className="text-xs text-slate-600 dark:text-slate-300">
+              This will restore the standard restaurant menu dishes (Idli, Dosa,
+              Meals, Tea, Coffee, etc.) and reset default categories. Any custom
+              dishes you added will be replaced.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => setResetMenuModalOpen(false)}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-            >
+            <AlertDialogCancel onClick={() => setResetMenuModalOpen(false)}>
               Cancel
             </AlertDialogCancel>
 
@@ -1746,7 +1787,7 @@ export function MenuManagement() {
                 e.preventDefault();
                 confirmResetMenu();
               }}
-              className="bg-[#FF7A00] text-white hover:bg-[#E66E00] font-semibold"
+              className="bg-[#991B1B] text-white hover:bg-[#7A1216] font-semibold dark:bg-[#B91C1C]"
             >
               Yes, Reset Menu
             </AlertDialogAction>
@@ -1763,22 +1804,19 @@ export function MenuManagement() {
           }
         }}
       >
-        <AlertDialogContent className="border-[#FFEDD5] bg-white text-gray-900">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-gray-900">
+            <AlertDialogTitle className="text-slate-900 dark:text-white">
               {currentConfirmation?.title}
             </AlertDialogTitle>
 
-            <AlertDialogDescription className="text-gray-600">
+            <AlertDialogDescription className="text-xs text-slate-600 dark:text-slate-300">
               {currentConfirmation?.description}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={clearConfirmation}
-              className="border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-            >
+            <AlertDialogCancel onClick={clearConfirmation}>
               Cancel
             </AlertDialogCancel>
 
@@ -1789,8 +1827,8 @@ export function MenuManagement() {
               }}
               className={
                 pendingAction === "delete"
-                  ? "bg-red-600 text-white hover:bg-red-700"
-                  : "bg-[#FF7A00] text-white hover:bg-[#E66E00] font-semibold"
+                  ? "bg-red-600 text-white hover:bg-red-700 font-semibold"
+                  : "bg-[#991B1B] text-white hover:bg-[#7A1216] font-semibold dark:bg-[#B91C1C]"
               }
             >
               {currentConfirmation?.confirmText}

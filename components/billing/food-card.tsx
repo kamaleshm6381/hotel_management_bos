@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -59,20 +58,20 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
       />
 
       {/* Menu Table */}
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-[#FFEDD5] bg-white">
-        <Table>
-          <TableHeader className="sticky top-0 z-10 bg-[#FFF7ED]">
-            <TableRow className="border-b border-[#FFEDD5] hover:bg-[#FFF7ED]">
-              <TableHead className="font-semibold text-[#9A3412]">
+      <div className="data-table-container min-h-0 flex-1 overflow-auto">
+        <Table className="data-table">
+          <TableHeader className="sticky top-0 z-10">
+            <TableRow>
+              <TableHead className="text-white">
                 Food Item
               </TableHead>
-              <TableHead className="font-semibold text-[#9A3412]">
+              <TableHead className="text-white">
                 Category
               </TableHead>
-              <TableHead className="text-right font-semibold text-[#9A3412]">
+              <TableHead className="text-right text-white">
                 Price
               </TableHead>
-              <TableHead className="text-right font-semibold text-[#9A3412]">
+              <TableHead className="text-right text-white">
                 Action
               </TableHead>
             </TableRow>
@@ -81,19 +80,16 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
           <TableBody>
             {filteredItems.length > 0 ? (
               filteredItems.map((item) => (
-                <TableRow
-                  key={item.id}
-                  className="border-b border-[#FFEDD5]/70 hover:bg-[#FFF7ED]/70"
-                >
-                  <TableCell className="font-bold text-black">
+                <TableRow key={item.id}>
+                  <TableCell className="font-semibold text-slate-900 dark:text-white">
                     {item.name}
                   </TableCell>
 
-                  <TableCell className="text-gray-700 font-medium">
+                  <TableCell className="font-medium text-slate-600 dark:text-slate-300">
                     {item.category}
                   </TableCell>
 
-                  <TableCell className="text-right font-extrabold text-black">
+                  <TableCell className="text-right font-bold text-slate-900 dark:text-white financial-value">
                     ₹{item.price.toFixed(2)}
                   </TableCell>
 
@@ -102,7 +98,7 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
                       type="button"
                       size="sm"
                       onClick={() => onAddToBill(item)}
-                      className="bg-[#FF7A00] text-white hover:bg-[#E66E00]"
+                      className="gap-1"
                     >
                       <Plus size={15} />
                       Add
@@ -114,7 +110,7 @@ export function FoodMenu({ onAddToBill }: FoodMenuProps) {
               <TableRow>
                 <TableCell
                   colSpan={4}
-                  className="h-24 text-center text-gray-500"
+                  className="h-24 text-center text-slate-500 dark:text-slate-400"
                 >
                   No food items found.
                 </TableCell>

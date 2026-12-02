@@ -31,8 +31,8 @@ export function CategoryFilter({
             onClick={() => onCategoryChange(category)}
             className={
               isActive
-                ? "bg-[#FF7A00] text-white hover:bg-[#E66E00]"
-                : "border-[#FFEDD5] bg-white text-[#9A3412] hover:bg-[#FFF7ED]"
+                ? "bg-[#991B1B] text-white hover:bg-[#7A1216] dark:bg-[#B91C1C]"
+                : "border-slate-200 bg-white text-slate-700 hover:border-red-200 hover:bg-red-50/70 hover:text-[#991B1B] dark:border-[#343A40] dark:bg-[#1E2226] dark:text-slate-200"
             }
           >
             {category}

@@ -1,24 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Laptop } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
+const emptySubscribe = () => () => {};
+
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   if (!mounted) {
     return (
       <div
         className={cn(
-          "flex h-8 w-[92px] items-center rounded-lg border border-orange-200 bg-orange-50/60 p-0.5",
+          "flex h-8 w-[92px] items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-[#343A40] dark:bg-[#141619]",
           className
         )}
       />
@@ -38,21 +40,20 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex items-center rounded-lg border border-orange-200 bg-orange-50/60 p-0.5 shadow-xs transition-colors dark:border-zinc-800 dark:bg-zinc-900/80",
+        "flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 shadow-xs transition-colors dark:border-[#343A40] dark:bg-[#141619]",
         className
       )}
       role="group"
       aria-label="Theme selection"
     >
-      {/* Light Button */}
       <button
         type="button"
         onClick={() => handleSetTheme("light")}
         className={cn(
-          "flex size-7 items-center justify-center rounded-md transition-all",
+          "flex size-7 cursor-pointer items-center justify-center rounded-md transition-all",
           theme === "light"
-            ? "bg-white text-[#FF7A00] shadow-xs font-bold dark:bg-zinc-800 dark:text-[#FF7A00]"
-            : "text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
+            ? "bg-white text-[#991B1B] shadow-xs font-semibold dark:bg-[#252A30] dark:text-red-400"
+            : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         )}
         title="Light Mode"
         aria-label="Light mode"
@@ -60,15 +61,14 @@ export function ThemeToggle({ className }: { className?: string }) {
         <Sun size={14} />
       </button>
 
-      {/* Dark Button */}
       <button
         type="button"
         onClick={() => handleSetTheme("dark")}
         className={cn(
-          "flex size-7 items-center justify-center rounded-md transition-all",
+          "flex size-7 cursor-pointer items-center justify-center rounded-md transition-all",
           theme === "dark"
-            ? "bg-white text-[#FF7A00] shadow-xs font-bold dark:bg-zinc-800 dark:text-[#FF7A00]"
-            : "text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
+            ? "bg-white text-[#991B1B] shadow-xs font-semibold dark:bg-[#252A30] dark:text-red-400"
+            : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         )}
         title="Dark Mode"
         aria-label="Dark mode"
@@ -76,15 +76,14 @@ export function ThemeToggle({ className }: { className?: string }) {
         <Moon size={14} />
       </button>
 
-      {/* System Button */}
       <button
         type="button"
         onClick={() => handleSetTheme("system")}
         className={cn(
-          "flex size-7 items-center justify-center rounded-md transition-all",
+          "flex size-7 cursor-pointer items-center justify-center rounded-md transition-all",
           theme === "system"
-            ? "bg-white text-[#FF7A00] shadow-xs font-bold dark:bg-zinc-800 dark:text-[#FF7A00]"
-            : "text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
+            ? "bg-white text-[#991B1B] shadow-xs font-semibold dark:bg-[#252A30] dark:text-red-400"
+            : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         )}
         title="System Preference"
         aria-label="System preference"
@@ -94,4 +93,3 @@ export function ThemeToggle({ className }: { className?: string }) {
     </div>
   );
 }
-

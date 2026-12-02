@@ -1,20 +1,33 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ReceiptText, ShoppingBasket, Trash2 } from "lucide-react";
+import { ArrowRight, ReceiptText, ShoppingBasket, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-
 import {
   BillItem,
   type BillLineItem,
 } from "@/components/billing/bill-item";
 import { BillSummary } from "@/components/billing/bill-summary";
+import {
+  InlineCheckoutPanel,
+  InlineReceiptPanel,
+  type InlineBillingStage,
+} from "@/components/billing/inline-checkout-panel";
+import type { PaymentDetails } from "@/components/billing/checkout-dialog";
+import type { CompletedBill } from "@/components/billing/bill-receipt";
+import {
+  ShortcutHint,
+  useModifierKeyLabel,
+} from "@/components/billing/pos-shortcuts-help";
+import { cn } from "@/lib/utils";
 
 type CurrentBillProps = {
   items: BillLineItem[];
+  stage?: InlineBillingStage;
+  completedBill?: CompletedBill | null;
+  recentlyAddedIds?: Record<number, boolean>;
   lastAddedId?: number | null;
   lastAddedTime?: number;
   onIncrease: (id: number) => void;
@@ -22,10 +35,16 @@ type CurrentBillProps = {
   onRemove: (id: number) => void;
   onClear: () => void;
   onCheckout: () => void;
+  onStageChange?: (stage: "bill" | "payment" | "confirm") => void;
+  onCompletePayment?: (payment: PaymentDetails) => void;
+  onNewBill?: () => void;
 };
 
 export function CurrentBill({
   items,
+  stage = "bill",
+  completedBill = null,
+  recentlyAddedIds,
   lastAddedId = null,
   lastAddedTime = 0,
   onIncrease,
@@ -33,12 +52,16 @@ export function CurrentBill({
   onRemove,
   onClear,
   onCheckout,
+  onStageChange,
+  onCompletePayment,
+  onNewBill,
 }: CurrentBillProps) {
   const [isBumping, setIsBumping] = useState(false);
+  const modKey = useModifierKeyLabel();
 
   useEffect(() => {
     if (lastAddedTime > 0) {
-      setIsBumping(true);
+      queueMicrotask(() => setIsBumping(true));
       const timer = setTimeout(() => {
         setIsBumping(false);
       }, 500);
@@ -51,109 +74,142 @@ export function CurrentBill({
     [items]
   );
 
-  const totalQuantity = items.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
+  const totalQuantity = items.reduce((total, item) => total + item.quantity, 0);
 
   return (
-    <Card className="flex h-full min-h-[350px] flex-col border-slate-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <CardHeader className="shrink-0 px-3 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div
-              id="current-bill-target"
-              className={`rounded-md bg-orange-50 p-1.5 text-[#FF7A00] dark:bg-orange-950/40 dark:text-orange-400 transition-all duration-200 ${
-                isBumping
-                  ? "animate-cart-bump ring-2 ring-[#FF7A00]/50 shadow-sm"
-                  : ""
-              }`}
-            >
-              <ReceiptText size={17} />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-1.5">
-                <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
-                  Current Bill
-                </CardTitle>
-                {isBumping && (
-                  <span className="inline-flex items-center rounded-full bg-orange-100 px-1.5 py-0.2 text-[10px] font-bold text-[#FF7A00] animate-in fade-in zoom-in-75 duration-150">
-                    Updated
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                {totalQuantity} items · {items.length} different dishes
-              </p>
-            </div>
-          </div>
-
-          {items.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClear}
-              className="h-8 px-2 text-xs text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
-            >
-              <Trash2 size={14} />
-              Clear
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-
-      <Separator className="bg-slate-200/80 dark:bg-zinc-800" />
-
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+    <Card className="flex h-full min-h-0 flex-1 flex-col gap-0 overflow-hidden border-slate-200/95 bg-white py-0 shadow-sm ring-1 ring-slate-900/[0.03] dark:border-[#3F4750] dark:bg-[#1E2226] dark:ring-white/[0.04]">
+      {stage === "receipt" && completedBill && onNewBill ? (
+        <InlineReceiptPanel bill={completedBill} onNewBill={onNewBill} />
+      ) : (stage === "payment" || stage === "confirm") &&
+        items.length > 0 &&
+        onStageChange &&
+        onCompletePayment ? (
+        <InlineCheckoutPanel
+          stage={stage}
+          items={items}
+          subtotal={subtotal}
+          onStageChange={onStageChange}
+          onCompletePayment={onCompletePayment}
+        />
+      ) : (
         <div
-          id="current-bill-scroll-container"
-          className="min-h-0 flex-1 overflow-y-auto"
+          key="stage-bill"
+          className="animate-panel-enter flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          {items.length > 0 ? (
-            <div id="current-bill-items-list" className="space-y-1">
-              {items.map((item) => (
-                <BillItem
-                  key={item.id}
-                  item={item}
-                  isRecentlyAdded={item.id === lastAddedId}
-                  lastAddedTime={lastAddedTime}
-                  onIncrease={onIncrease}
-                  onDecrease={onDecrease}
-                  onRemove={onRemove}
-                />
-              ))}
+          <CardHeader className="shrink-0 border-b border-slate-200/80 bg-slate-50/75 px-4 py-3 dark:border-[#343A40] dark:bg-[#191C20]/85">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div
+                  id="current-bill-target"
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-lg border border-red-200/80 bg-red-50 text-[#991B1B] transition-all duration-200 motion-reduce:transition-none dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400",
+                    isBumping && "ring-2 ring-[#A11D20]/25 shadow-xs"
+                  )}
+                >
+                  <ReceiptText size={16} />
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
+                      Current Bill
+                    </CardTitle>
+                    {isBumping && (
+                      <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-[#A11D20] animate-in fade-in duration-150 motion-reduce:animate-none dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300">
+                        Updated
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 financial-value dark:text-slate-400">
+                    {totalQuantity} {totalQuantity === 1 ? "item" : "items"} ·{" "}
+                    {items.length} {items.length === 1 ? "dish" : "dishes"}
+                  </p>
+                </div>
+              </div>
+
+              {items.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onClear}
+                  className="h-8 gap-1 px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                >
+                  <Trash2 size={13} />
+                  <span>Clear</span>
+                </Button>
+              )}
             </div>
-          ) : (
+          </CardHeader>
+
+          <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3.5 sm:p-4">
+            {/* Independently Scrollable Bill Line Items */}
             <div
-              id="current-bill-empty-state"
-              className="flex h-full min-h-32 flex-col items-center justify-center text-center"
+              id="current-bill-scroll-container"
+              className="erp-scroll max-h-[38dvh] min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pr-1 lg:max-h-none"
             >
-              <ShoppingBasket size={24} className="mb-2 text-[#FF7A00]" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">
-                Your bill is empty
-              </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Add food items from the menu.
-              </p>
+              {items.length > 0 ? (
+                <div
+                  id="current-bill-items-list"
+                  className="divide-y divide-slate-100 dark:divide-[#343A40]"
+                >
+                  {items.map((item) => (
+                    <BillItem
+                      key={item.id}
+                      item={item}
+                      isRecentlyAdded={Boolean(
+                        recentlyAddedIds
+                          ? recentlyAddedIds[item.id]
+                          : item.id === lastAddedId
+                      )}
+                      onIncrease={onIncrease}
+                      onDecrease={onDecrease}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div
+                  id="current-bill-empty-state"
+                  className="flex h-full min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center dark:border-[#343A40] dark:bg-[#191C20]"
+                >
+                  <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border border-red-200/70 bg-red-50 text-[#991B1B] dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+                    <ShoppingBasket size={20} />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    Your bill is empty
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Select dishes from the menu panel to start billing.
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <div className="shrink-0 space-y-2 border-t border-slate-200/80 dark:border-zinc-800 pt-2">
-          <BillSummary subtotal={subtotal} />
+            {/* Summary & Prominent Checkout Button */}
+            <div className="shrink-0 space-y-3 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 dark:border-[#343A40] dark:bg-[#191C20]">
+              <BillSummary subtotal={subtotal} />
 
-          <Button
-            type="button"
-            disabled={items.length === 0}
-            onClick={onCheckout}
-            className="h-9 w-full bg-gradient-to-r from-[#FF7A00] to-[#EA580C] text-sm font-bold text-white hover:opacity-95 disabled:cursor-not-allowed shadow-sm"
-          >
-            Proceed to Checkout · ₹{subtotal.toFixed(2)}
-          </Button>
+              <Button
+                type="button"
+                disabled={items.length === 0}
+                onClick={onCheckout}
+                className="h-11 w-full gap-2 bg-[#991B1B] text-sm font-bold text-white shadow-sm hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+              >
+                <span>Proceed to Checkout · ₹{subtotal.toFixed(2)}</span>
+                <ArrowRight size={16} />
+                {items.length > 0 && (
+                  <ShortcutHint
+                    keys={[modKey, "↵"]}
+                    variant="primary"
+                    className="ml-0.5 hidden sm:inline-flex"
+                  />
+                )}
+              </Button>
+            </div>
+          </CardContent>
         </div>
-      </CardContent>
+      )}
     </Card>
   );
 }

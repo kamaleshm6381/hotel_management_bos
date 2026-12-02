@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
   Bell,
+  Check,
   CheckCheck,
   CheckCircle2,
   AlertTriangle,
@@ -13,15 +14,57 @@ import {
   Clock,
   Layers,
   ArrowRight,
-  Calendar,
 } from "lucide-react";
 
 import { useNotificationStore } from "@/stores/notification.store";
 import type { StockNotification } from "@/features/notifications/notification.types";
+import {
+  getNotificationActionLabel,
+  getNotificationHref,
+  getNotificationVisualTheme,
+  groupNotificationsByDate,
+  sortNotificationsNewestFirst,
+} from "@/features/notifications/notification-helpers";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/page-header";
+import { StatusBadge } from "@/components/common/status-badge";
+import { cn } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
+
+function AlertTypeIcon({
+  alertType,
+  read,
+}: {
+  alertType: StockNotification["alertType"];
+  read: boolean;
+}) {
+  const theme = getNotificationVisualTheme(alertType);
+
+  const iconEl =
+    alertType === "Out of Stock" ? (
+      <XCircle size={18} />
+    ) : alertType === "Low Stock" ? (
+      <AlertTriangle size={18} />
+    ) : alertType === "Stock Restored" ? (
+      <CheckCircle2 size={18} />
+    ) : (
+      <Bell size={18} />
+    );
+
+  return (
+    <div
+      className={cn(
+        "flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl border transition-opacity duration-150",
+        theme.iconBoxClass,
+        read && "opacity-75"
+      )}
+    >
+      {iconEl}
+    </div>
+  );
+}
 
 export function NotificationsView() {
   const notifications = useNotificationStore((state) => state.notifications);
@@ -32,6 +75,12 @@ export function NotificationsView() {
   const markAsRead = useNotificationStore((state) => state.markAsRead);
   const markAllAsRead = useNotificationStore((state) => state.markAllAsRead);
 
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
 
   useEffect(() => {
@@ -40,276 +89,319 @@ export function NotificationsView() {
     }
   }, [loaded, loadNotifications]);
 
-  const unreadCount = useMemo(() => {
-    return notifications.filter((n) => !n.read).length;
-  }, [notifications]);
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
 
-  const readCount = useMemo(() => {
-    return notifications.filter((n) => n.read).length;
-  }, [notifications]);
+  const readCount = useMemo(
+    () => notifications.filter((n) => n.read).length,
+    [notifications]
+  );
 
   const filteredNotifications = useMemo(() => {
-    return notifications.filter((n) => {
+    const filtered = notifications.filter((n) => {
       if (filter === "unread") return !n.read;
       if (filter === "read") return n.read;
       return true;
     });
+    return sortNotificationsNewestFirst(filtered);
   }, [notifications, filter]);
 
+  const groupedNotifications = useMemo(() => {
+    if (!isClient) {
+      return filteredNotifications.length > 0
+        ? [{ label: "Earlier" as const, items: filteredNotifications }]
+        : [];
+    }
+    return groupNotificationsByDate(filteredNotifications);
+  }, [filteredNotifications, isClient]);
+
   const handleMarkAllRead = () => {
+    if (unreadCount === 0) return;
     markAllAsRead();
     toast.success("All notifications marked as read.");
   };
 
-  const getAlertIcon = (type: StockNotification["alertType"]) => {
-    switch (type) {
-      case "Out of Stock":
-        return (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-            <XCircle size={20} />
-          </div>
-        );
-      case "Low Stock":
-        return (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-            <AlertTriangle size={20} />
-          </div>
-        );
-      case "Stock Restored":
-        return (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
-            <CheckCircle2 size={20} />
-          </div>
-        );
-    }
-  };
-
-  const getBadgeForType = (type: StockNotification["alertType"]) => {
-    switch (type) {
-      case "Out of Stock":
-        return (
-          <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 border-rose-300 font-medium text-[11px]">
-            Out of Stock
-          </Badge>
-        );
-      case "Low Stock":
-        return (
-          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 border-amber-300 font-medium text-[11px]">
-            Low Stock
-          </Badge>
-        );
-      case "Stock Restored":
-        return (
-          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-emerald-300 font-medium text-[11px]">
-            Stock Restored
-          </Badge>
-        );
-    }
-  };
-
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#EA580C] p-5 text-white shadow-md">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight md:text-2xl flex items-center gap-2">
-            <Bell size={22} className="text-white" />
-            Stock Notifications & Alerts
-          </h1>
-          <p className="text-xs text-orange-100 mt-1 flex items-center gap-1.5">
-            <Calendar size={14} className="text-orange-200" />
-            Real-time warnings when raw materials reach low thresholds or run out of stock
+    <div className="space-y-4 sm:space-y-5">
+      {/* Page Header */}
+      <PageHeader
+        title="Stock Notifications & Alerts"
+        description="Monitor kitchen stock warnings, out-of-stock alerts, and restocked raw materials."
+        icon={<Bell size={19} />}
+        className="pb-3.5"
+        badge={
+          unreadCount > 0 ? (
+            <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-[#A11D20] financial-value dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+              {unreadCount} Unread
+            </span>
+          ) : (
+            <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+              All Caught Up
+            </span>
+          )
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={unreadCount === 0}
+              onClick={handleMarkAllRead}
+              className="h-9 gap-1.5 font-semibold"
+            >
+              <CheckCheck
+                size={15}
+                className="text-[#A11D20] dark:text-red-400"
+              />
+              <span>
+                Mark All as Read{unreadCount > 0 ? ` (${unreadCount})` : ""}
+              </span>
+            </Button>
+
+            <Button
+              asChild
+              size="sm"
+              className="h-9 gap-1.5 bg-[#A11D20] px-3.5 font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+            >
+              <Link href="/inventory">
+                <span>Open Inventory</span>
+                <ArrowRight size={14} />
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Notifications Card */}
+      <div className="stat-card-erp overflow-hidden">
+        {/* Filter Header Bar */}
+        <div className="flex flex-col gap-3 border-b border-slate-200/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-[#343A40]">
+          <div
+            className="flex w-fit items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1 dark:border-[#343A40] dark:bg-[#141619]"
+            role="tablist"
+            aria-label="Filter notifications"
+          >
+            {(
+              [
+                { id: "all", label: "All", count: notifications.length },
+                { id: "unread", label: "Unread", count: unreadCount },
+                { id: "read", label: "Read", count: readCount },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(tab.id)}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] motion-reduce:transition-none",
+                    active
+                      ? "bg-[#A11D20] text-white shadow-xs dark:bg-[#B91C1C]"
+                      : "text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1E2226] dark:hover:text-white"
+                  )}
+                >
+                  <span className="financial-value">
+                    {tab.label} ({tab.count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Showing{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-100 financial-value">
+              {filteredNotifications.length}
+            </span>{" "}
+            {filteredNotifications.length === 1 ? "alert" : "alerts"}
           </p>
         </div>
 
-        {unreadCount > 0 && (
-          <Button
-            onClick={handleMarkAllRead}
-            variant="outline"
-            className="bg-white/10 hover:bg-white/20 text-white border-white/30 text-xs font-semibold gap-1.5"
-          >
-            <CheckCheck size={16} />
-            Mark All as Read ({unreadCount})
-          </Button>
-        )}
-      </div>
-
-      {/* Main Container */}
-      <Card className="border-[#FFEDD5] bg-white shadow-sm">
-        <CardHeader className="border-b border-gray-100 pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1 w-fit">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setFilter("all")}
-                className={`text-xs font-semibold rounded-md h-8 px-3 ${
-                  filter === "all"
-                    ? "bg-white text-[#9A3412] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                All ({notifications.length})
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setFilter("unread")}
-                className={`text-xs font-semibold rounded-md h-8 px-3 ${
-                  filter === "unread"
-                    ? "bg-white text-[#9A3412] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Unread ({unreadCount})
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setFilter("read")}
-                className={`text-xs font-semibold rounded-md h-8 px-3 ${
-                  filter === "read"
-                    ? "bg-white text-[#9A3412] shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Read ({readCount})
-              </Button>
-            </div>
-
-            <Link href="/inventory">
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-[#FF7A00] text-[#FF7A00] hover:bg-orange-50 text-xs font-semibold gap-1"
-              >
-                Open Full Inventory
-                <ArrowRight size={14} />
-              </Button>
-            </Link>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-4 sm:p-6">
-          {filteredNotifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center text-slate-500">
-              <Layers size={36} className="text-slate-300 mb-2" />
-              <p className="text-sm font-semibold">No notifications</p>
-              <p className="text-xs text-slate-400 max-w-sm mt-1">
+        {/* Notifications List (Grouped by Date) */}
+        <div className="p-4 sm:p-5">
+          {groupedNotifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-14 text-center dark:border-[#343A40]">
+              <Layers
+                size={32}
+                className="mb-2.5 text-slate-300 dark:text-slate-600"
+              />
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                No notifications
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
                 {filter === "unread"
-                  ? "Great! You have caught up on all low stock alerts."
+                  ? "All caught up! You have reviewed all low-stock and out-of-stock alerts."
                   : "Notifications for low stock, out of stock, and restored stock will appear here."}
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredNotifications.map((notif) => (
-                <div
-                  key={notif.id}
-                  className={`flex flex-col gap-3 rounded-xl border p-4 transition-all sm:flex-row sm:items-center sm:justify-between ${
-                    notif.read
-                      ? "border-slate-200 bg-white hover:border-slate-300"
-                      : "border-orange-200 bg-orange-50/40 hover:border-orange-300 shadow-xs"
-                  }`}
-                >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    {getAlertIcon(notif.alertType)}
+            <div className="space-y-5">
+              {groupedNotifications.map((group) => (
+                <section key={group.label} className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {group.label}
+                    </h2>
+                    <span className="text-[11px] font-medium text-slate-400 financial-value dark:text-slate-500">
+                      {group.items.length}
+                    </span>
+                  </div>
 
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4
-                          className={`text-sm font-bold truncate ${
-                            notif.read ? "text-slate-800" : "text-[#9A3412]"
-                          }`}
+                  <div className="space-y-2.5">
+                    {group.items.map((notif) => {
+                      const theme = getNotificationVisualTheme(notif.alertType);
+                      const actionLabel = getNotificationActionLabel(notif);
+                      const href = getNotificationHref(notif);
+
+                      return (
+                        <div
+                          key={notif.id}
+                          className={cn(
+                            "flex flex-col gap-3 rounded-xl border p-3.5 transition-colors duration-150 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between sm:p-4",
+                            notif.read
+                              ? "border-slate-200/80 bg-white hover:border-slate-300 dark:border-[#343A40] dark:bg-[#1E2226] dark:hover:border-slate-600"
+                              : theme.unreadCardClass
+                          )}
                         >
-                          {notif.title}
-                        </h4>
-                        {getBadgeForType(notif.alertType)}
-                        {!notif.read && (
-                          <span className="h-2 w-2 rounded-full bg-[#FF7A00]" />
-                        )}
-                      </div>
+                          <div className="flex min-w-0 items-start gap-3">
+                            <AlertTypeIcon
+                              alertType={notif.alertType}
+                              read={notif.read}
+                            />
 
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                        <span>
-                          Ingredient:{" "}
-                          <strong className="text-slate-900 font-semibold">
-                            {notif.ingredientName}
-                          </strong>
-                        </span>
-                        <span>•</span>
-                        <span>
-                          Current Stock:{" "}
-                          <strong
-                            className={
-                              notif.currentStock === 0
-                                ? "text-rose-600 font-bold"
-                                : notif.currentStock <= notif.minStockLevel
-                                ? "text-amber-600 font-bold"
-                                : "text-emerald-600 font-bold"
-                            }
-                          >
-                            {notif.currentStock} {notif.unit}
-                          </strong>
-                        </span>
-                        <span>•</span>
-                        <span>
-                          Min Stock Level:{" "}
-                          <strong>
-                            {notif.minStockLevel} {notif.unit}
-                          </strong>
-                        </span>
-                      </div>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {!notif.read && (
+                                  <span
+                                    className={cn(
+                                      "h-2 w-2 shrink-0 rounded-full",
+                                      theme.unreadDotClass
+                                    )}
+                                    title="Unread notification"
+                                  />
+                                )}
+                                <h3
+                                  className={cn(
+                                    "truncate text-sm",
+                                    notif.read
+                                      ? "font-semibold text-slate-700 dark:text-slate-200"
+                                      : "font-bold text-slate-900 dark:text-white"
+                                  )}
+                                >
+                                  {notif.title}
+                                </h3>
+                                <StatusBadge
+                                  status={theme.badgeStatus}
+                                  size="xs"
+                                />
+                              </div>
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-0.5">
-                        <Clock size={12} />
-                        <span>{notif.date}</span>
-                      </div>
-                    </div>
+                              <div
+                                className={cn(
+                                  "flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs",
+                                  notif.read
+                                    ? "text-slate-500 dark:text-slate-400"
+                                    : "text-slate-600 dark:text-slate-300"
+                                )}
+                              >
+                                <span>
+                                  Ingredient:{" "}
+                                  <strong
+                                    className={cn(
+                                      "font-semibold",
+                                      notif.read
+                                        ? "text-slate-700 dark:text-slate-200"
+                                        : "text-slate-900 dark:text-white"
+                                    )}
+                                  >
+                                    {notif.ingredientName}
+                                  </strong>
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-600">
+                                  •
+                                </span>
+                                <span className="financial-value">
+                                  Current Stock:{" "}
+                                  <strong
+                                    className={cn(
+                                      "font-bold",
+                                      notif.currentStock === 0
+                                        ? "text-red-600 dark:text-red-400"
+                                        : notif.currentStock <=
+                                          notif.minStockLevel
+                                        ? "text-amber-600 dark:text-amber-400"
+                                        : "text-emerald-600 dark:text-emerald-400"
+                                    )}
+                                  >
+                                    {notif.currentStock} {notif.unit}
+                                  </strong>
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-600">
+                                  •
+                                </span>
+                                <span className="financial-value">
+                                  Min Level:{" "}
+                                  <strong className="font-semibold text-slate-700 dark:text-slate-300">
+                                    {notif.minStockLevel} {notif.unit}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 pt-0.5 text-[11px] text-slate-400 dark:text-slate-500 financial-value">
+                                <Clock size={12} />
+                                <span>{notif.date}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Context-Aware Actions */}
+                          <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                            {!notif.read && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => markAsRead(notif.id)}
+                                className="h-8 gap-1 text-xs font-medium text-slate-600 hover:bg-white/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#252A30]"
+                              >
+                                <Check size={13} />
+                                <span>Mark as Read</span>
+                              </Button>
+                            )}
+
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                if (!notif.read) {
+                                  markAsRead(notif.id);
+                                }
+                              }}
+                              className="h-8 gap-1.5 border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:border-[#343A40] dark:bg-[#1E2226] dark:text-slate-200 dark:hover:border-red-500/50 dark:hover:bg-red-950/35 dark:hover:text-red-300"
+                            >
+                              <Link href={href}>
+                                <ExternalLink size={13} />
+                                <span>{actionLabel}</span>
+                              </Link>
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  {/* Notification Action Buttons */}
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    {!notif.read && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => markAsRead(notif.id)}
-                        className="h-8 text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                      >
-                        Mark as Read
-                      </Button>
-                    )}
-
-                    <Link
-                      href={`/inventory?search=${encodeURIComponent(
-                        notif.ingredientName
-                      )}`}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 border-[#FF7A00] text-[#FF7A00] hover:bg-orange-50 text-xs font-semibold gap-1.5"
-                      >
-                        <ExternalLink size={13} />
-                        View Inventory
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+                </section>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

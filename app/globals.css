@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --font-heading: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Arial, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -50,194 +50,453 @@
 
 :root {
   --zoom-factor: 1;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  /* EVERYKADAI ERP Light Theme Surfaces & Brand */
+  --surface-page: #F5F7FA;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --surface-hover: #F1F5F9;
+
+  --border-subtle: #E2E8F0;
+  --border-default: #CBD5E1;
+  --border-strong: #94A3B8;
+
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+
+  --brand-primary: #991B1B;
+  --brand-primary-hover: #7A1216;
+  --brand-primary-dark: #680E12;
+  --brand-primary-accent: #A11D20;
+  --brand-primary-soft: #FEF2F2;
+  --brand-primary-border: #FECACA;
+
+  --table-header-bg: #1C2024;
+  --table-header-border: #991B1B;
+
+  --color-success: #059669;
+  --color-success-bg: #ECFDF5;
+  --color-success-border: #A7F3D0;
+  --color-warning: #D97706;
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #FDE68A;
+  --color-danger: #DC2626;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-border: #FECACA;
+  --color-info: #2563EB;
+  --color-info-bg: #EFF6FF;
+  --color-info-border: #BFDBFE;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-card-hover: 0 6px 18px -4px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 20px 40px -12px rgba(15, 23, 42, 0.2);
+
+  /* shadcn/Radix Semantic Mapping */
+  --background: #F5F7FA;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #991B1B;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F5F9;
+  --secondary-foreground: #0F172A;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #FEF2F2;
+  --accent-foreground: #991B1B;
+  --destructive: #DC2626;
+  --border: #E2E8F0;
+  --input: #CBD5E1;
+  --ring: #991B1B;
+
+  --chart-1: #991B1B;
+  --chart-2: #059669;
+  --chart-3: #2563EB;
+  --chart-4: #D97706;
+  --chart-5: #7C3AED;
+
+  --sidebar: #991B1B;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #991B1B;
+  --sidebar-accent: rgba(255, 255, 255, 0.12);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.14);
+  --sidebar-ring: #FFFFFF;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  /* EVERYKADAI ERP Dark Theme Surfaces & Brand */
+  --surface-page: #141619;
+  --surface-card: #1E2226;
+  --surface-subtle: #252A30;
+  --surface-hover: #2C3238;
+
+  --border-subtle: #343A40;
+  --border-default: #3F4750;
+  --border-strong: #525B66;
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --brand-primary: #B91C1C;
+  --brand-primary-hover: #DC2626;
+  --brand-primary-dark: #7A1216;
+  --brand-primary-accent: #EF4444;
+  --brand-primary-soft: rgba(185, 28, 28, 0.18);
+  --brand-primary-border: rgba(248, 113, 113, 0.35);
+
+  --table-header-bg: #171A1D;
+  --table-header-border: #B91C1C;
+
+  --color-success: #34D399;
+  --color-success-bg: rgba(16, 185, 129, 0.14);
+  --color-success-border: rgba(52, 211, 153, 0.3);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(245, 158, 11, 0.14);
+  --color-warning-border: rgba(251, 191, 36, 0.3);
+  --color-danger: #F87171;
+  --color-danger-bg: rgba(239, 68, 68, 0.14);
+  --color-danger-border: rgba(248, 113, 113, 0.3);
+  --color-info: #60A5FA;
+  --color-info-bg: rgba(59, 130, 246, 0.14);
+  --color-info-border: rgba(96, 165, 250, 0.3);
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+
+  /* shadcn/Radix Semantic Mapping */
+  --background: #141619;
+  --foreground: #F1F5F9;
+  --card: #1E2226;
+  --card-foreground: #F1F5F9;
+  --popover: #1E2226;
+  --popover-foreground: #F1F5F9;
+  --primary: #B91C1C;
+  --primary-foreground: #FFFFFF;
+  --secondary: #252A30;
+  --secondary-foreground: #F1F5F9;
+  --muted: #252A30;
+  --muted-foreground: #94A3B8;
+  --accent: rgba(185, 28, 28, 0.18);
+  --accent-foreground: #FCA5A5;
+  --destructive: #EF4444;
+  --border: #343A40;
+  --input: #3F4750;
+  --ring: #EF4444;
+
+  --chart-1: #EF4444;
+  --chart-2: #34D399;
+  --chart-3: #60A5FA;
+  --chart-4: #FBBF24;
+  --chart-5: #A78BFA;
+
+  --sidebar: #7A1216;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #991B1B;
+  --sidebar-accent: rgba(255, 255, 255, 0.12);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.14);
+  --sidebar-ring: #FFFFFF;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
   html {
-    @apply font-sans;
-    background-color: #f8fafc;
+    @apply font-sans antialiased;
+    background-color: var(--surface-page);
+    color: var(--text-primary);
     min-height: 100%;
     width: 100%;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
   html.dark {
-    background-color: #09090b;
+    background-color: #141619;
     color-scheme: dark;
   }
+
   body {
     @apply bg-background text-foreground;
+    background-color: var(--surface-page);
+    color: var(--text-primary);
     min-height: 100%;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  /* Tabular numerals for currency, quantities & metrics */
+  .financial-value {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* EVERYKADAI ERP Fixed Crimson Sidebar */
+  .sidebar-nav {
+    background: linear-gradient(180deg, #991B1B 0%, #7A1216 58%, #680E12 100%);
+    color: #FFFFFF;
+    box-shadow: 4px 0 24px -8px rgba(104, 14, 18, 0.32);
+  }
+
+  .dark .sidebar-nav {
+    background: linear-gradient(180deg, #7A1216 0%, #680E12 58%, #4C090C 100%);
+    box-shadow: 4px 0 24px -8px rgba(0, 0, 0, 0.55);
+  }
+
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.24);
+    border-radius: 9999px;
+  }
+
+  .sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(0, 0, 0, 0.14);
+  }
+
+  /* Custom slim workspace scrollbars */
+  .erp-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+  }
+
+  .erp-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .erp-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .erp-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+  }
+
+  .erp-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.55);
+  }
+
+  .dark .erp-scroll {
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+  }
+
+  .dark .erp-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.28);
+  }
+
+  .dark .erp-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.48);
+  }
+
+  /* EVERYKADAI ERP Standard Table System */
+  .data-table-container {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  .data-table {
     width: 100%;
-    margin: 0;
-    padding: 0;
+    border-collapse: collapse;
+    text-align: left;
   }
-  .dark body {
-    background-color: #09090b;
-    color: #f4f4f5;
+
+  .data-table thead {
+    background-color: var(--table-header-bg);
+    border-bottom: 2px solid var(--table-header-border);
+  }
+
+  .data-table thead th {
+    padding: 0.725rem 0.9rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .data-table tbody tr {
+    background-color: var(--surface-card);
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 140ms ease;
+  }
+
+  .data-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .data-table tbody tr:hover {
+    background-color: var(--surface-hover);
+  }
+
+  .data-table tbody td {
+    padding: 0.75rem 0.9rem;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    vertical-align: middle;
+  }
+
+  /* Standard 32x32 Outlined Table Action Buttons */
+  .table-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-card);
+    color: var(--text-secondary);
+    transition: all 150ms ease;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .table-action-btn:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background-color: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .table-action-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Standard KPI / Stat Card */
+  .stat-card-erp {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-card);
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+
+  .stat-card-erp:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--border-default);
   }
 }
 
-/* Professional High-Contrast Theme Adapters & Fallback Overrides */
-.bg-\[\#FFF8F0\] {
-  background-color: #f8fafc;
-}
-
-.border-\[\#FFEDD5\] {
-  border-color: #e2e8f0;
-}
-
-.text-\[\#9A3412\] {
-  color: #0f172a;
-}
-
-.dark .bg-white:not(.keep-white) {
-  background-color: #18181b !important;
-}
-
-.dark .bg-\[\#FFF8F0\],
-.dark .bg-slate-50 {
-  background-color: #09090b !important;
-}
-
-.dark .border-\[\#FFEDD5\],
-.dark .border-slate-100,
-.dark .border-slate-200,
-.dark .border-gray-100,
-.dark .border-gray-200,
-.dark .border-orange-100,
-.dark .border-orange-200 {
-  border-color: #27272a !important;
-}
-
-.dark .text-black:not(.keep-text-black),
-.dark .text-gray-900:not(.keep-text-black),
-.dark .text-slate-900:not(.keep-text-black) {
-  color: #f4f4f5 !important;
-}
-
-.dark .text-gray-800,
-.dark .text-gray-700,
-.dark .text-slate-800,
-.dark .text-slate-700 {
-  color: #e4e4e7 !important;
-}
-
-.dark .text-gray-600,
-.dark .text-gray-500,
-.dark .text-slate-600,
-.dark .text-slate-500 {
-  color: #a1a1aa !important;
-}
-
-.dark .text-orange-950 {
-  color: #fed7aa !important;
-}
-
-.dark .text-\[\#9A3412\] {
-  color: #fb923c !important;
-}
-
-.dark .bg-orange-50:not(.keep-bg),
-.dark .bg-orange-50\/60:not(.keep-bg),
-.dark .bg-orange-50\/50:not(.keep-bg),
-.dark .bg-orange-50\/40:not(.keep-bg),
-.dark .bg-gray-50,
-.dark .bg-gray-50\/50 {
-  background-color: #27272a !important;
-}
-
+/* Print Isolation Rules for Bill Receipts */
 @media print {
-  body {
+  html[data-receipt-printing="true"],
+  html[data-receipt-printing="true"] body {
     background: #ffffff !important;
     color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+    --zoom-factor: 1 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  .receipt-print,
-  .receipt-print * {
+  html[data-receipt-printing="true"] body > *:not(#receipt-print-root) {
+    display: none !important;
+  }
+
+  #receipt-print-root {
+    display: block !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    background: #ffffff !important;
     color: #000000 !important;
-    border-color: #000000 !important;
-    background-color: #ffffff !important;
+  }
+
+  .receipt-print-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .receipt-print-thermal {
+    width: 75mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.38 !important;
+  }
+
+  .receipt-print-a4 {
+    width: 100% !important;
+    max-width: 182mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+
+  .receipt-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Report Printing Support (when receipt isolation portal is inactive) */
+  html:not([data-receipt-printing="true"]) aside,
+  html:not([data-receipt-printing="true"]) header,
+  html:not([data-receipt-printing="true"]) footer,
+  html:not([data-receipt-printing="true"]) .report-no-print {
+    display: none !important;
+  }
+
+  html:not([data-receipt-printing="true"]) #app-shell-root,
+  html:not([data-receipt-printing="true"]) main {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
   }
 }
 
-/* Billing Item Motion & Arrival Effects */
+/* POS Billing Motion & Arrival Effects (EVERYKADAI Crimson) */
 @keyframes billItemHighlight {
   0% {
-    background-color: rgba(255, 122, 0, 0.25);
-    transform: translateX(-10px);
+    background-color: rgba(153, 27, 27, 0.16);
+    transform: translateX(-8px);
   }
   30% {
-    background-color: rgba(255, 122, 0, 0.18);
+    background-color: rgba(153, 27, 27, 0.10);
     transform: translateX(0);
   }
   100% {
@@ -251,10 +510,10 @@
     transform: scale(1);
   }
   30% {
-    transform: scale(1.35) rotate(-6deg);
+    transform: scale(1.28) rotate(-5deg);
   }
   60% {
-    transform: scale(1.15) rotate(4deg);
+    transform: scale(1.12) rotate(3deg);
   }
   100% {
     transform: scale(1) rotate(0);
@@ -266,8 +525,8 @@
     transform: scale(1);
   }
   40% {
-    transform: scale(1.4);
-    color: #EA580C;
+    transform: scale(1.32);
+    color: #991B1B;
   }
   100% {
     transform: scale(1);
@@ -276,13 +535,45 @@
 
 @keyframes pulseGlow {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 122, 0, 0.5);
+    box-shadow: 0 0 0 0 rgba(153, 27, 27, 0.45);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(255, 122, 0, 0);
+    box-shadow: 0 0 0 8px rgba(153, 27, 27, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 122, 0, 0);
+    box-shadow: 0 0 0 0 rgba(153, 27, 27, 0);
+  }
+}
+
+/* Dashboard Subtle Entrance & Chart Animations (150-250ms) */
+@keyframes dashboardFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chartBarRise {
+  0% {
+    opacity: 0.35;
+    transform: scaleY(0.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes barHorizontalFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
   }
 }
 
@@ -300,4 +591,54 @@
 
 .animate-pulse-glow {
   animation: pulseGlow 0.6s ease-out forwards;
+}
+
+.animate-dashboard-enter {
+  animation: dashboardFadeUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-panel-enter {
+  animation: dashboardFadeUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-chart-bar {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: chartBarRise 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-bar-fill {
+  transform-origin: left center;
+  animation: barHorizontalFill 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bill-item-highlight,
+  .animate-cart-bump,
+  .animate-qty-pop,
+  .animate-pulse-glow,
+  .animate-dashboard-enter,
+  .animate-panel-enter,
+  .animate-chart-bar,
+  .animate-bar-fill {
+    animation: none !important;
+  }
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-ui-density="compact"] .data-table tbody td {
+  padding-top: 0.525rem;
+  padding-bottom: 0.525rem;
+}
+
+html[data-ui-density="compact"] .stat-card-erp {
+  border-radius: 0.625rem;
 }

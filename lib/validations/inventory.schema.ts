@@ -28,20 +28,20 @@ export const ingredientSchema = z.object({
     .min(2, "Name must be at least 2 characters")
     .max(100, "Name cannot exceed 100 characters"),
   category: z.enum(INVENTORY_CATEGORY_OPTIONS, {
-    errorMap: () => ({ message: "Please select a valid inventory category" }),
+    error: "Please select a valid inventory category",
   }),
   unit: z.enum(INVENTORY_UNIT_OPTIONS, {
-    errorMap: () => ({ message: "Please select a valid unit of measurement" }),
+    error: "Please select a valid unit of measurement",
   }),
   initialStock: z.coerce
     .number({
-      invalid_type_error: "Initial stock must be a number",
+      error: "Initial stock must be a number",
     })
     .min(0, "Initial stock cannot be negative")
     .max(100000, "Initial stock cannot exceed 100,000"),
   minStockLevel: z.coerce
     .number({
-      invalid_type_error: "Minimum alert level must be a number",
+      error: "Minimum alert level must be a number",
     })
     .min(0, "Minimum level cannot be negative")
     .max(50000, "Minimum alert level cannot exceed 50,000"),
@@ -57,7 +57,7 @@ export type IngredientFormData = z.infer<typeof ingredientSchema>;
 export const stockAdjustmentSchema = z.object({
   quantity: z.coerce
     .number({
-      invalid_type_error: "Quantity must be a valid number",
+      error: "Quantity must be a valid number",
     })
     .gt(0, "Quantity must be greater than zero")
     .max(50000, "Quantity cannot exceed 50,000"),

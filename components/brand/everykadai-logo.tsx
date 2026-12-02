@@ -93,7 +93,7 @@ export function EveryKadaiTagline({
   const textColor = isPrint
     ? "text-gray-700"
     : isDark
-    ? "text-orange-200"
+    ? "text-red-100/85"
     : "text-slate-600";
 
   return (
@@ -107,14 +107,20 @@ export function EveryKadaiTagline({
     >
       {withDashes && (
         <span
-          className="h-[1.5px] w-4 sm:w-6 rounded-full shrink-0 bg-[#E6004C]"
+          className={cn(
+            "h-[1.5px] w-4 sm:w-6 rounded-full shrink-0",
+            isDark ? "bg-red-200/70" : "bg-[#991B1B]"
+          )}
           aria-hidden="true"
         />
       )}
       <span className="truncate">{BRAND_TAGLINE}</span>
       {withDashes && (
         <span
-          className="h-[1.5px] w-4 sm:w-6 rounded-full shrink-0 bg-[#E6004C]"
+          className={cn(
+            "h-[1.5px] w-4 sm:w-6 rounded-full shrink-0",
+            isDark ? "bg-red-200/70" : "bg-[#991B1B]"
+          )}
           aria-hidden="true"
         />
       )}
@@ -194,8 +200,8 @@ export function EveryKadaiBrandLockup({
     return (
       <div className={cn("flex flex-col items-center text-center", className)}>
         <div className="relative mb-4">
-          <div className="absolute -inset-4 rounded-full bg-gradient-to-r from-[#E6004C]/20 via-[#FF7A00]/20 to-[#E6004C]/20 blur-xl animate-pulse" />
-          <EveryKadaiIcon size="hero" priority className="relative ring-1 ring-orange-200 shadow-xl" />
+          <div className="absolute -inset-4 rounded-full bg-gradient-to-r from-[#991B1B]/20 via-[#E6004C]/15 to-[#991B1B]/20 blur-xl" />
+          <EveryKadaiIcon size="hero" priority className="relative ring-1 ring-red-200 shadow-xl" />
         </div>
         <EveryKadaiWordmark theme={theme} size="xl" />
         {showTagline && (
@@ -235,8 +241,8 @@ export function EveryKadaiBrandLockup({
         {showTagline && (
           <p
             className={cn(
-              "truncate font-semibold mt-1",
-              theme === "dark" ? "text-orange-200" : "text-gray-500",
+              "truncate font-medium mt-0.5",
+              theme === "dark" ? "text-red-100/80" : "text-slate-500",
               taglineSize === "xs" ? "text-[10px]" : "text-[11px]"
             )}
           >

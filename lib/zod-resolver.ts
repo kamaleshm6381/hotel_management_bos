@@ -2,8 +2,8 @@ import type { FieldErrors, FieldValues, Resolver } from "react-hook-form";
 import { z } from "zod";
 
 function setNestedError(
-  target: Record<string, any>,
-  path: (string | number)[],
+  target: Record<string, unknown>,
+  path: readonly PropertyKey[],
   error: { type: string; message: string }
 ) {
   if (!path || path.length === 0) {
@@ -12,20 +12,21 @@ function setNestedError(
   }
 
   // Set dot-path directly for immediate single-key lookup
-  const dotPath = path.join(".");
+  const dotPath = path.map((segment) => String(segment)).join(".");
   target[dotPath] = error;
 
   // Build deep nested object hierarchy for react-hook-form path resolution
-  let current = target;
+  let current: Record<string, unknown> = target;
   for (let i = 0; i < path.length; i++) {
     const key = String(path[i]);
     if (i === path.length - 1) {
       current[key] = error;
     } else {
-      if (!current[key] || typeof current[key] !== "object") {
+      const existing = current[key];
+      if (!existing || typeof existing !== "object") {
         current[key] = {};
       }
-      current = current[key];
+      current = current[key] as Record<string, unknown>;
     }
   }
 }
@@ -35,19 +36,19 @@ function setNestedError(
  * Parses and validates form input data asynchronously against a Zod schema.
  */
 export function zodResolver<TFieldValues extends FieldValues = FieldValues>(
-  schema: z.ZodType<any, any, any>
+  schema: z.ZodType<TFieldValues, unknown>
 ): Resolver<TFieldValues> {
   return async (values) => {
     const result = await schema.safeParseAsync(values);
 
     if (result.success) {
       return {
-        values: result.data as any,
+        values: result.data,
         errors: {} as Record<string, never>,
       };
     }
 
-    const errors: Record<string, any> = {};
+    const errors: Record<string, unknown> = {};
 
     for (const issue of result.error.issues) {
       const errorObj = {

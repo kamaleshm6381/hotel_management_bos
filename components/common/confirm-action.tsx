@@ -55,7 +55,7 @@ export function ConfirmAction({
             className={
               destructive
                 ? "bg-red-600 text-white hover:bg-red-700"
-                : "bg-[#FF7A00] text-white hover:bg-[#E66E00]"
+                : "bg-[#991B1B] text-white hover:bg-[#7A1216] dark:bg-[#B91C1C]"
             }
             onClick={handleConfirm}
           >

@@ -16,7 +16,7 @@ export function MenuSearch({ value, onChange }: MenuSearchProps) {
     <div className="relative flex w-full items-center">
       <Search
         size={18}
-        className="absolute left-3 text-gray-400"
+        className="absolute left-3 text-slate-400"
       />
 
       <Input
@@ -24,7 +24,7 @@ export function MenuSearch({ value, onChange }: MenuSearchProps) {
         placeholder="Search food items..."
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 border-[#FFEDD5] bg-white pl-10 pr-10 focus-visible:border-[#FF7A00] focus-visible:ring-[#FF7A00]"
+        className="h-10 pl-10 pr-10"
       />
 
       {value && (
@@ -34,7 +34,7 @@ export function MenuSearch({ value, onChange }: MenuSearchProps) {
           size="icon"
           aria-label="Clear search"
           onClick={() => onChange("")}
-          className="absolute right-1 h-8 w-8 text-gray-500 hover:text-[#FF7A00]"
+          className="absolute right-1 h-8 w-8 text-slate-500 hover:text-[#991B1B]"
         >
           <X size={16} />
         </Button>
