@@ -46,6 +46,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { usePermission } from "@/hooks/use-permission";
 import { useSettingsStore } from "@/stores/settings.store";
 import {
   DEFAULT_POS_SETTINGS,
@@ -232,6 +233,7 @@ function SettingsWorkspaceInner({
   setLastExportAt,
   onReloadWorkspace,
 }: SettingsWorkspaceInnerProps) {
+  const canEditSettings = usePermission("settings.edit");
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>("general");
   const [draft, setDraft] = useState<PosSettingsConfig>(savedSettings);
@@ -823,7 +825,7 @@ function SettingsWorkspaceInner({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={saveStatus === "saving"}
+                disabled={!canEditSettings || saveStatus === "saving"}
                 onClick={() => setRestoreConfirmOpen(true)}
                 className="h-9 gap-1.5 px-3 text-xs font-semibold focus-visible:ring-[#A11D20]"
               >
@@ -834,7 +836,7 @@ function SettingsWorkspaceInner({
               <Button
                 type="button"
                 size="sm"
-                disabled={!isDirty || saveStatus === "saving"}
+                disabled={!canEditSettings || !isDirty || saveStatus === "saving"}
                 onClick={handleSaveAll}
                 className="h-9 gap-1.5 bg-[#A11D20] px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#7A1216] focus-visible:ring-[#A11D20] motion-reduce:transition-none dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
               >

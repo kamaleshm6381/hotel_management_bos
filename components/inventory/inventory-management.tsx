@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 
+import { usePermission } from "@/hooks/use-permission";
 import { useInventoryStore } from "@/stores/inventory.store";
 import { useNotificationStore } from "@/stores/notification.store";
 import {
@@ -174,6 +175,11 @@ export function InventoryManagement() {
   const loaded = useInventoryStore((state) => state.loaded);
   const loadInventory = useInventoryStore((state) => state.loadInventory);
   const deleteIngredient = useInventoryStore((state) => state.deleteIngredient);
+
+  const canCreateInventory = usePermission("inventory.create");
+  const canEditInventory = usePermission("inventory.edit");
+  const canAdjustInventory = usePermission("inventory.adjust");
+  const canDeleteInventory = usePermission("inventory.delete");
 
   const loadNotifications = useNotificationStore(
     (state) => state.loadNotifications
@@ -551,14 +557,16 @@ export function InventoryManagement() {
               </button>
             </div>
 
-            <Button
-              type="button"
-              onClick={handleOpenAddIngredient}
-              className="h-9 gap-1.5 bg-[#A11D20] px-3.5 font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
-            >
-              <Plus size={16} />
-              <span>Add Ingredient</span>
-            </Button>
+            {canCreateInventory && (
+              <Button
+                type="button"
+                onClick={handleOpenAddIngredient}
+                className="h-9 gap-1.5 bg-[#A11D20] px-3.5 font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+              >
+                <Plus size={16} />
+                <span>Add Ingredient</span>
+              </Button>
+            )}
           </div>
         }
       />
@@ -1067,29 +1075,35 @@ export function InventoryManagement() {
                       </td>
 
                       <td className="text-center whitespace-nowrap">
-                        <div className="inline-flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenAddStock(item)}
-                            className="inline-flex h-7.5 min-w-[66px] cursor-pointer items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/90 px-2.5 text-xs font-semibold text-emerald-700 transition-colors duration-150 hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
-                            title="Add Stock (Stock In)"
-                            aria-label={`Add stock for ${item.name}`}
-                          >
-                            <ArrowUpRight size={13} />
-                            <span>Add</span>
-                          </button>
+                        {canAdjustInventory ? (
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAddStock(item)}
+                              className="inline-flex h-7.5 min-w-[66px] cursor-pointer items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/90 px-2.5 text-xs font-semibold text-emerald-700 transition-colors duration-150 hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 motion-reduce:transition-none dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                              title="Add Stock (Stock In)"
+                              aria-label={`Add stock for ${item.name}`}
+                            >
+                              <ArrowUpRight size={13} />
+                              <span>Add</span>
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenReduceStock(item)}
-                            className="inline-flex h-7.5 min-w-[74px] cursor-pointer items-center justify-center gap-1 rounded-md border border-red-200 bg-red-50/90 px-2.5 text-xs font-semibold text-red-700 transition-colors duration-150 hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 motion-reduce:transition-none dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
-                            title="Reduce Stock (Stock Out)"
-                            aria-label={`Reduce stock for ${item.name}`}
-                          >
-                            <ArrowDownRight size={13} />
-                            <span>Reduce</span>
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenReduceStock(item)}
+                              className="inline-flex h-7.5 min-w-[74px] cursor-pointer items-center justify-center gap-1 rounded-md border border-red-200 bg-red-50/90 px-2.5 text-xs font-semibold text-red-700 transition-colors duration-150 hover:border-red-300 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 motion-reduce:transition-none dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+                              title="Reduce Stock (Stock Out)"
+                              aria-label={`Reduce stock for ${item.name}`}
+                            >
+                              <ArrowDownRight size={13} />
+                              <span>Reduce</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400 dark:text-slate-500">
+                            Restricted
+                          </span>
+                        )}
                       </td>
 
                       <td className="text-center whitespace-nowrap">
@@ -1104,25 +1118,29 @@ export function InventoryManagement() {
                             <History size={14} />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditIngredient(item)}
-                            className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:hover:border-red-500/45 dark:hover:bg-red-950/35 dark:hover:text-red-400"
-                            title="Edit Ingredient"
-                            aria-label={`Edit ${item.name}`}
-                          >
-                            <Pencil size={14} />
-                          </button>
+                          {canEditInventory && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditIngredient(item)}
+                              className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:hover:border-red-500/45 dark:hover:bg-red-950/35 dark:hover:text-red-400"
+                              title="Edit Ingredient"
+                              aria-label={`Edit ${item.name}`}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDeleteConfirm(item)}
-                            className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                            title="Delete Ingredient"
-                            aria-label={`Delete ${item.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canDeleteInventory && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDeleteConfirm(item)}
+                              className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                              title="Delete Ingredient"
+                              aria-label={`Delete ${item.name}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

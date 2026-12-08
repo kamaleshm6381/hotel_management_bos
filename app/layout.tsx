@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/layout/app-shell";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
-  title: "EveryKadai - Every Shop. One Smart Platform",
+  title: "EveryKadai | Restaurant Billing & POS",
   description:
-    "EveryKadai: Every Shop. One Smart Platform. Modern retail & restaurant billing, point of sale, and inventory management.",
+    "EveryKadai — Professional Restaurant Billing and Point of Sale Management Software.",
 };
 
 export default function RootLayout({
@@ -20,7 +19,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("h-full antialiased font-sans")}
+      className="h-full antialiased font-sans"
     >
       <body className="h-full">
         <ThemeProvider

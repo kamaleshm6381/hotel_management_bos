@@ -91,7 +91,7 @@ export function StatCard({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "stat-card-erp flex h-full w-full flex-col justify-between p-4 text-left motion-reduce:transform-none motion-reduce:transition-none",
+        "stat-card-erp flex h-full min-h-[120px] w-full flex-col justify-between border-[var(--sa-border)] bg-[var(--sa-surface-card)] p-4 sm:p-5 text-left motion-reduce:transform-none motion-reduce:transition-none",
         onClick &&
           "cursor-pointer hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1",
         active && styles.activeBorder,
@@ -99,13 +99,13 @@ export function StatCard({
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400 truncate">
+        <div className="min-w-0 space-y-2">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--sa-text-secondary)] truncate">
             {title}
           </p>
           <p
             className={cn(
-              "text-xl sm:text-2xl font-bold tracking-tight financial-value truncate",
+              "text-[28px] sm:text-[30px] font-semibold tracking-tight leading-none financial-value truncate",
               styles.valueColor
             )}
           >
@@ -115,20 +115,20 @@ export function StatCard({
 
         <div
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-150",
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-150 motion-reduce:transition-none",
             styles.iconBox
           )}
         >
-          <Icon className="h-5 w-5" />
+          <Icon className="h-[18px] w-[18px]" />
         </div>
       </div>
 
       {(subtitle || footer) && (
-        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#343A40]/70">
+        <div className="mt-3.5 pt-2.5 border-t border-[var(--sa-border)]/70">
           {footer ? (
             footer
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[var(--sa-text-secondary)] truncate">
               {subtitle}
             </p>
           )}

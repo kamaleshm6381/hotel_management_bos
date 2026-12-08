@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { isFeatureEnabledInStorage } from "@/features/features/feature-storage";
+
 /** Escapes a single CSV field cleanly per RFC 4180. */
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return "";
@@ -10,13 +13,21 @@ function escapeCsvCell(value: string | number | boolean | null | undefined): str
 
 /**
  * Generates and downloads a UTF-8 CSV file (with Excel-friendly BOM)
- * using all provided filtered rows.
+ * using all provided filtered rows. Blocked if Super Admin disabled CSV Export.
  */
 export function exportRowsToCsv(
   filenameBase: string,
   headers: string[],
   rows: (string | number | boolean | null | undefined)[][]
 ): boolean {
+  if (!isFeatureEnabledInStorage("csv_export")) {
+    toast.error("CSV export disabled", {
+      description:
+        "CSV export has been disabled by the installation Super Admin.",
+    });
+    return false;
+  }
+
   if (typeof window === "undefined" || typeof document === "undefined") {
     return false;
   }
@@ -44,6 +55,25 @@ export function exportRowsToCsv(
   } catch {
     return false;
   }
+}
+
+/**
+ * Guarded PDF export helper. Blocks PDF downloads when Super Admin disables
+ * PDF Export, without affecting unrelated native printing.
+ */
+export function exportDocumentToPdf(onGeneratePdf?: () => void): boolean {
+  if (!isFeatureEnabledInStorage("pdf_export")) {
+    toast.error("PDF export disabled", {
+      description:
+        "PDF export has been disabled by the installation Super Admin.",
+    });
+    return false;
+  }
+
+  if (onGeneratePdf) {
+    onGeneratePdf();
+  }
+  return true;
 }
 
 /** Triggers native browser print for the active report page. */

@@ -374,7 +374,7 @@ export function BillingOverview() {
         </Link>
 
         <Link
-          href="/history"
+          href="/bills"
           className="stat-card-erp group flex items-center justify-between gap-3 p-3.5 transition-all duration-150 hover:border-[#991B1B]/45 dark:hover:border-red-500/45"
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -641,7 +641,7 @@ export function BillingOverview() {
               Latest customer invoices generated at the billing counter
             </p>
           </div>
-          <Link href="/history" className="shrink-0">
+          <Link href="/bills" className="shrink-0">
             <Button
               variant="outline"
               size="sm"

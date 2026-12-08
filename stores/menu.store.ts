@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { toast } from "sonner";
+import { checkCurrentUserPermission } from "@/features/permissions/permission-utils";
 
 import {
   DEFAULT_FOOD_CATEGORIES,
@@ -55,6 +57,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
 
 
   addMenuItem: (item) => {
+    if (!checkCurrentUserPermission("menu.create")) {
+      toast.error("Permission denied: you cannot create menu items.");
+      return;
+    }
     const state = get();
     const menuItems = [...state.menuItems, item];
 
@@ -70,6 +76,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   },
 
   updateMenuItem: (id, updates) => {
+    if (!checkCurrentUserPermission("menu.edit")) {
+      toast.error("Permission denied: you cannot edit menu items.");
+      return;
+    }
     const state = get();
     const menuItems = state.menuItems.map((item) =>
       item.id === id ? { ...item, ...updates } : item,
@@ -89,6 +99,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   },
 
   deleteMenuItem: (id) => {
+    if (!checkCurrentUserPermission("menu.delete")) {
+      toast.error("Permission denied: you cannot delete menu items.");
+      return;
+    }
     const menuItems = get().menuItems.filter(
       (item) => item.id !== id,
     );
@@ -98,6 +112,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   },
 
   toggleAvailability: (id) => {
+    if (!checkCurrentUserPermission("menu.edit")) {
+      toast.error("Permission denied: you cannot update menu availability.");
+      return;
+    }
     const menuItems = get().menuItems.map((item) =>
       item.id === id
         ? { ...item, available: !item.available }
@@ -109,6 +127,9 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   },
 
   addCategory: (rawCategory) => {
+    if (!checkCurrentUserPermission("menu.create")) {
+      return { success: false, message: "Permission denied: you cannot create categories." };
+    }
     const category = rawCategory.trim();
 
     if (!category) {
@@ -132,6 +153,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
   },
 
   deleteCategory: (categoryToDelete, deleteAssociatedItems = false) => {
+    if (!checkCurrentUserPermission("menu.delete")) {
+      toast.error("Permission denied: you cannot delete categories.");
+      return;
+    }
     const state = get();
     const updatedCategories = state.categories.filter(
       (c) => c.toLowerCase() !== categoryToDelete.toLowerCase()
@@ -175,6 +200,10 @@ export const useMenuStore = create<MenuStore>((set, get) => ({
 
 
   removeAllItems: (category) => {
+    if (!checkCurrentUserPermission("menu.delete")) {
+      toast.error("Permission denied: you cannot delete menu items.");
+      return;
+    }
     const state = get();
     let updatedMenuItems: FoodItem[];
 

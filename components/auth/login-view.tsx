@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { BRAND_LOGO_SRC } from "@/components/brand/everykadai-logo";
-import { useAuthStore } from "@/stores/auth.store";
+import { getDefaultPermittedRoute } from "@/features/permissions/permission-utils";
+import { getDefaultRedirectForUser, useAuthStore } from "@/stores/auth.store";
 import { zodResolver } from "@/lib/zod-resolver";
 import {
   loginSchema,
@@ -38,11 +39,13 @@ const getFieldClassName = (hasError: boolean, rightPaddingClass: string) =>
 
 export function LoginView() {
   const router = useRouter();
-  const { loaded, loadUser, login } = useAuthStore();
+  const { loaded, loadUser, login, revocationNotice, clearRevocationNotice } =
+    useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const [pendingLogin, setPendingLogin] = useState<LoginFormData | null>(null);
   const [authError, setAuthError] = useState("");
   const isLoading = pendingLogin !== null;
+  const displayedAuthError = authError || revocationNotice || "";
 
   const {
     register,
@@ -66,26 +69,43 @@ export function LoginView() {
 
   useEffect(() => {
     if (!pendingLogin) return;
+    let cancelled = false;
 
-    const timer = setTimeout(() => {
-      const result = login(pendingLogin.username, pendingLogin.password);
+    const timer = setTimeout(async () => {
+      const result = await login(
+        pendingLogin.username,
+        pendingLogin.password,
+        pendingLogin.rememberMe
+      );
+      if (cancelled) return;
       setPendingLogin(null);
 
       if (result.success) {
         toast.success(result.message);
-        router.push("/");
+        const loggedUser = result.user ?? null;
+        const target =
+          loggedUser?.accountType === "super_admin"
+            ? "/super-admin"
+            : getDefaultPermittedRoute(loggedUser) ??
+              result.redirectTo ??
+              getDefaultRedirectForUser(loggedUser);
+        router.push(target);
       } else {
         setAuthError(result.message);
         toast.error(result.message);
       }
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [pendingLogin, login, router]);
 
   const onFormSubmit = (data: LoginFormData) => {
     if (isLoading) return;
     setAuthError("");
+    clearRevocationNotice();
     setPendingLogin(data);
   };
 
@@ -220,14 +240,14 @@ export function LoginView() {
             </div>
 
             {/* Validation / Authentication Alert */}
-            {authError && (
+            {displayedAuthError && (
               <div
                 role="alert"
                 aria-live="polite"
                 className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/35 dark:text-red-300"
               >
                 <AlertCircle size={15} className="mt-0.5 shrink-0" />
-                <span>{authError}</span>
+                <span>{displayedAuthError}</span>
               </div>
             )}
 

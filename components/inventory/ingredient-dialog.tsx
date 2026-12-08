@@ -123,7 +123,7 @@ export function IngredientDialog({
         });
         toast.success(`Updated "${data.name}" successfully.`);
       } else {
-        addIngredient({
+        const created = addIngredient({
           name: data.name,
           category: data.category,
           unit: data.unit,
@@ -131,6 +131,10 @@ export function IngredientDialog({
           minStockLevel: data.minStockLevel,
           notes: data.notes || undefined,
         });
+        if (!created) {
+          setSubmitting(false);
+          return;
+        }
         toast.success(`Added "${data.name}" to inventory.`);
       }
 

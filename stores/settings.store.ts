@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { toast } from "sonner";
+import { checkCurrentUserPermission } from "@/features/permissions/permission-utils";
 
 import {
   DEFAULT_POS_SETTINGS,
@@ -38,6 +40,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   saveAllSettings: (next) => {
+    if (!checkCurrentUserPermission("settings.edit")) {
+      toast.error("Permission denied: you cannot modify settings.");
+      return false;
+    }
     const ok = saveStoredSettings(next);
     if (ok) {
       applyAppearanceDomPreferences(next.appearance);
@@ -47,6 +53,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   updateSection: (section, nextValue) => {
+    if (!checkCurrentUserPermission("settings.edit")) {
+      toast.error("Permission denied: you cannot modify settings.");
+      return false;
+    }
     const current = get().loaded ? get().settings : getStoredSettings();
     const updated: PosSettingsConfig = {
       ...current,
@@ -64,6 +74,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   resetSection: (section) => {
+    if (!checkCurrentUserPermission("settings.edit")) {
+      toast.error("Permission denied: you cannot reset settings.");
+      return false;
+    }
     const current = get().loaded ? get().settings : getStoredSettings();
     const updated: PosSettingsConfig = {
       ...current,
@@ -81,6 +95,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
 
   resetAllSettings: () => {
+    if (!checkCurrentUserPermission("settings.edit")) {
+      toast.error("Permission denied: you cannot reset settings.");
+      return false;
+    }
     const ok = saveStoredSettings(DEFAULT_POS_SETTINGS);
     if (ok) {
       applyAppearanceDomPreferences(DEFAULT_POS_SETTINGS.appearance);

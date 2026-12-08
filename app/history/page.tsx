@@ -1,9 +1,5 @@
-import { BillingHistory } from "@/components/billing/billing-history";
+import { redirect } from "next/navigation";
 
-export default function HistoryPage() {
-  return (
-    <div className="w-full">
-      <BillingHistory />
-    </div>
-  );
+export default function HistoryRedirectPage() {
+  redirect("/bills");
 }

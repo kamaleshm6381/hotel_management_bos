@@ -17,6 +17,7 @@ import {
   Plus,
 } from "lucide-react";
 
+import { usePermission } from "@/hooks/use-permission";
 import { useBillingStore } from "@/stores/billing.store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,6 +77,7 @@ export function BillingHistory() {
   const bills = useBillingStore((state) => state.bills);
   const billsLoaded = useBillingStore((state) => state.billsLoaded);
   const loadBills = useBillingStore((state) => state.loadBills);
+  const canPrintHistory = usePermission("history.print");
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -870,19 +872,21 @@ export function BillingHistory() {
                               <TooltipContent>View Bill Details</TooltipContent>
                             </Tooltip>
 
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrintReceipt(bill)}
-                                  className="table-action-btn transition-colors duration-150 hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1 motion-reduce:transition-none dark:hover:border-blue-700 dark:hover:bg-blue-950/35 dark:hover:text-blue-400"
-                                  aria-label={`Print receipt for ${bill.billNumber}`}
-                                >
-                                  <Printer size={14} />
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent>Print Receipt</TooltipContent>
-                            </Tooltip>
+                            {canPrintHistory && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePrintReceipt(bill)}
+                                    className="table-action-btn transition-colors duration-150 hover:border-blue-300 hover:bg-blue-50/70 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1 motion-reduce:transition-none dark:hover:border-blue-700 dark:hover:bg-blue-950/35 dark:hover:text-blue-400"
+                                    aria-label={`Print receipt for ${bill.billNumber}`}
+                                  >
+                                    <Printer size={14} />
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent>Print Receipt</TooltipContent>
+                              </Tooltip>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -937,7 +941,7 @@ export function BillingHistory() {
           open={detailOpen}
           onOpenChange={setDetailOpen}
           bill={selectedBill}
-          onPrint={handlePrintReceipt}
+          onPrint={canPrintHistory ? handlePrintReceipt : undefined}
         />
 
         {receiptBill !== null && (

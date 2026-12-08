@@ -1,5 +1,7 @@
 
 import { create } from "zustand";
+import { toast } from "sonner";
+import { checkCurrentUserPermission } from "@/features/permissions/permission-utils";
 
 import type { FoodItem } from "@/components/billing/food-card";
 import type { BillLineItem } from "@/components/billing/bill-item";
@@ -90,6 +92,10 @@ export const useBillingStore = create<BillingStore>((set, get) => ({
   },
 
   addBill: (billInput: any) => {
+    if (!checkCurrentUserPermission("billing.create")) {
+      toast.error("Permission denied: you cannot create bills.");
+      return;
+    }
     const state = get();
     const currentBills = state.billsLoaded ? state.bills : getStoredBills();
 
@@ -182,6 +188,14 @@ export const useBillingStore = create<BillingStore>((set, get) => ({
   },
 
   updateBillStatus: (billNumber: string, status: BillStatus) => {
+    if (
+      status === "Cancelled" &&
+      !checkCurrentUserPermission("billing.cancel") &&
+      !checkCurrentUserPermission("history.cancel")
+    ) {
+      toast.error("Permission denied: you cannot cancel bills.");
+      return;
+    }
     const state = get();
     const currentBills = state.billsLoaded ? state.bills : getStoredBills();
     const updatedBills = currentBills.map((b) =>

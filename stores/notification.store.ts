@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { toast } from "sonner";
+import { checkCurrentUserPermission } from "@/features/permissions/permission-utils";
 import type { StockNotification, NotificationType } from "@/features/notifications/notification.types";
 import {
   getStoredNotifications,
@@ -37,6 +39,10 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
   },
 
   markAsRead: (id: string) => {
+    if (!checkCurrentUserPermission("notifications.edit")) {
+      toast.error("Permission denied: you cannot update notifications.");
+      return;
+    }
     const { notifications } = get();
     const updated = notifications.map((n) =>
       n.id === id ? { ...n, read: true } : n
@@ -46,6 +52,10 @@ export const useNotificationStore = create<NotificationStore>((set, get) => ({
   },
 
   markAllAsRead: () => {
+    if (!checkCurrentUserPermission("notifications.edit")) {
+      toast.error("Permission denied: you cannot update notifications.");
+      return;
+    }
     const { notifications } = get();
     const updated = notifications.map((n) => ({ ...n, read: true }));
     saveStoredNotifications(updated);

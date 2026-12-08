@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { toast } from "sonner";
+import { checkCurrentUserPermission } from "@/features/permissions/permission-utils";
 import {
   calculateStockStatus,
   formatDateTime,
@@ -37,7 +39,7 @@ interface InventoryStore {
   history: StockMovementRecord[];
   loaded: boolean;
   loadInventory: () => void;
-  addIngredient: (input: AddIngredientInput) => InventoryItem;
+  addIngredient: (input: AddIngredientInput) => InventoryItem | null;
   editIngredient: (id: string, input: EditIngredientInput) => void;
   deleteIngredient: (id: string) => void;
   addStock: (
@@ -67,6 +69,10 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
   },
 
   addIngredient: (input: AddIngredientInput) => {
+    if (!checkCurrentUserPermission("inventory.create")) {
+      toast.error("Permission denied: you cannot create inventory items.");
+      return null;
+    }
     const state = get();
     const current = state.loaded ? state.ingredients : getStoredInventory();
     const currentHistory = state.loaded ? state.history : getStoredStockHistory();
@@ -147,6 +153,10 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
   },
 
   editIngredient: (id: string, input: EditIngredientInput) => {
+    if (!checkCurrentUserPermission("inventory.edit")) {
+      toast.error("Permission denied: you cannot edit inventory items.");
+      return;
+    }
     const state = get();
     const current = state.loaded ? state.ingredients : getStoredInventory();
     const item = current.find((i) => i.id === id);
@@ -209,6 +219,10 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
   },
 
   deleteIngredient: (id: string) => {
+    if (!checkCurrentUserPermission("inventory.delete")) {
+      toast.error("Permission denied: you cannot delete inventory items.");
+      return;
+    }
     const state = get();
     const current = state.loaded ? state.ingredients : getStoredInventory();
     const updated = current.filter((i) => i.id !== id);
@@ -217,6 +231,9 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
   },
 
   addStock: (id: string, quantity: number, reason: string, notes?: string) => {
+    if (!checkCurrentUserPermission("inventory.adjust")) {
+      return { success: false, error: "Permission denied: you cannot adjust inventory stock." };
+    }
     if (quantity <= 0) {
       return { success: false, error: "Quantity to add must be greater than zero." };
     }
@@ -298,6 +315,9 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
   },
 
   reduceStock: (id: string, quantity: number, reason: string, notes?: string) => {
+    if (!checkCurrentUserPermission("inventory.adjust")) {
+      return { success: false, error: "Permission denied: you cannot adjust inventory stock." };
+    }
     if (quantity <= 0) {
       return { success: false, error: "Quantity to reduce must be greater than zero." };
     }

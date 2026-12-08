@@ -20,6 +20,8 @@ import {
   type ReportDateRangeFilter,
 } from "@/features/reports/report-filters";
 import { triggerReportPrint } from "@/features/reports/report-export";
+import { useFeatureEnabled } from "@/hooks/use-feature";
+import { usePermission } from "@/hooks/use-permission";
 import { useBillingStore } from "@/stores/billing.store";
 import { useMenuStore } from "@/stores/menu.store";
 import { useInventoryStore } from "@/stores/inventory.store";
@@ -91,6 +93,11 @@ export function ReportPageHeader({
   exportDisabled = false,
   showBackToDashboard = true,
 }: ReportPageHeaderProps) {
+  const canExportReports = usePermission("reports.export");
+  const canPrintReports = usePermission("reports.print");
+  const csvExportEnabled = useFeatureEnabled("csv_export");
+  const pdfExportEnabled = useFeatureEnabled("pdf_export");
+
   return (
     <div className="space-y-2.5">
       {showBackToDashboard && (
@@ -123,29 +130,47 @@ export function ReportPageHeader({
         className="pb-3.5"
         actions={
           <div className="report-no-print flex flex-wrap items-center gap-2">
-            {onExportCsv && (
+            {onExportCsv && canExportReports && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={exportDisabled}
+                disabled={exportDisabled || !csvExportEnabled}
+                title={
+                  !csvExportEnabled
+                    ? "CSV export is disabled by Super Admin"
+                    : undefined
+                }
                 onClick={onExportCsv}
                 className="h-9 gap-1.5 px-3.5 text-xs font-semibold focus-visible:ring-[#A11D20]"
               >
                 <Download size={14} />
-                <span>Export CSV</span>
+                <span>
+                  {csvExportEnabled ? "Export CSV" : "CSV Disabled"}
+                </span>
               </Button>
             )}
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={triggerReportPrint}
-              className="h-9 gap-1.5 bg-[#A11D20] px-3.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#7A1216] focus-visible:ring-[#A11D20] motion-reduce:transition-none dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
-            >
-              <Printer size={14} />
-              <span>Print Report</span>
-            </Button>
+            {!pdfExportEnabled && (
+              <span
+                title="PDF export is disabled by Super Admin"
+                className="inline-flex h-9 items-center rounded-md border border-dashed border-slate-200 px-2.5 text-[11px] font-medium text-slate-400 dark:border-[#343A40] dark:text-slate-500"
+              >
+                PDF Export Disabled
+              </span>
+            )}
+
+            {canPrintReports && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={triggerReportPrint}
+                className="h-9 gap-1.5 bg-[#A11D20] px-3.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#7A1216] focus-visible:ring-[#A11D20] motion-reduce:transition-none dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+              >
+                <Printer size={14} />
+                <span>Print Report</span>
+              </Button>
+            )}
           </div>
         }
       />

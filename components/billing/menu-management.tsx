@@ -17,6 +17,7 @@ import {
   Upload,
 } from "lucide-react";
 
+import { usePermission } from "@/hooks/use-permission";
 import { useMenuStore } from "@/stores/menu.store";
 import type { FoodCategory, FoodItem } from "@/features/billing/menu.types";
 import {
@@ -104,6 +105,10 @@ export function MenuManagement() {
     removeAllItems,
     resetMenuToDefault,
   } = useMenuStore();
+
+  const canCreateMenu = usePermission("menu.create");
+  const canEditMenu = usePermission("menu.edit");
+  const canDeleteMenu = usePermission("menu.delete");
 
   // Add / Edit Food Item Dialog
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -684,14 +689,16 @@ export function MenuManagement() {
               <span>Reset Menu</span>
             </Button>
 
-            <Button
-              type="button"
-              onClick={openAddDialog}
-              className="h-9 gap-1.5 bg-[#A11D20] font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
-            >
-              <Plus size={16} />
-              <span>Add Food Item</span>
-            </Button>
+            {canCreateMenu && (
+              <Button
+                type="button"
+                onClick={openAddDialog}
+                className="h-9 gap-1.5 bg-[#A11D20] font-semibold text-white shadow-xs hover:bg-[#7A1216] dark:bg-[#B91C1C] dark:hover:bg-[#DC2626]"
+              >
+                <Plus size={16} />
+                <span>Add Food Item</span>
+              </Button>
+            )}
           </div>
         }
       />
@@ -997,41 +1004,52 @@ export function MenuManagement() {
                     </td>
 
                     <td className="text-center whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleAvailability(item)}
-                        aria-label={`Change availability for ${item.name}`}
-                        title="Click to toggle availability"
-                        className="cursor-pointer rounded-full transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1"
-                      >
+                      {canEditMenu ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAvailability(item)}
+                          aria-label={`Change availability for ${item.name}`}
+                          title="Click to toggle availability"
+                          className="cursor-pointer rounded-full transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] focus-visible:ring-offset-1"
+                        >
+                          <StatusBadge
+                            status={item.available ? "Available" : "Unavailable"}
+                            className="min-w-[98px] justify-center"
+                          />
+                        </button>
+                      ) : (
                         <StatusBadge
                           status={item.available ? "Available" : "Unavailable"}
                           className="min-w-[98px] justify-center"
                         />
-                      </button>
+                      )}
                     </td>
 
                     <td className="text-center whitespace-nowrap">
                       <div className="inline-flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${item.name}`}
-                          title="Edit Food Item"
-                          onClick={() => openEditDialog(item)}
-                          className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:hover:border-red-500/45 dark:hover:bg-red-950/35 dark:hover:text-red-400"
-                        >
-                          <Pencil size={14} />
-                        </button>
+                        {canEditMenu && (
+                          <button
+                            type="button"
+                            aria-label={`Edit ${item.name}`}
+                            title="Edit Food Item"
+                            onClick={() => openEditDialog(item)}
+                            className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A11D20] hover:border-[#A11D20]/45 hover:bg-red-50/60 hover:text-[#A11D20] dark:hover:border-red-500/45 dark:hover:bg-red-950/35 dark:hover:text-red-400"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        )}
 
-                        <button
-                          type="button"
-                          aria-label={`Delete ${item.name}`}
-                          title="Delete Food Item"
-                          onClick={() => handleDelete(item)}
-                          className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {canDeleteMenu && (
+                          <button
+                            type="button"
+                            aria-label={`Delete ${item.name}`}
+                            title="Delete Food Item"
+                            onClick={() => handleDelete(item)}
+                            className="table-action-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
